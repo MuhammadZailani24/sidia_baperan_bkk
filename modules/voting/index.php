@@ -1,37 +1,27 @@
 <?php
-require_once '../../config/database.php';
-
-// Gunakan IP Address / Session sebagai identifier pemilih untuk mencegah spam vote
-$identifier = $_SERVER['REMOTE_ADDR'];
-$success_vote = false;
-$error_vote = '';
-
-// Proses voting jika tombol diklik
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['petugas_id'])) {
-    $petugas_id = (int)$_POST['petugas_id'];
-
-    // Cek apakah identifier ini sudah pernah voting sebelumnya
-    $stmt_check = $pdo->prepare("SELECT id FROM voting_petugas WHERE identifier_user = ?");
-    $stmt_check->execute([$identifier]);
-
-    if ($stmt_check->rowCount() > 0) {
-        $error_vote = "Anda sudah melakukan voting sebelumnya dari perangkat/jaringan ini!";
-    } else {
-        // Simpan vote
-        $stmt_insert = $pdo->prepare("INSERT INTO voting_petugas (petugas_id, identifier_user) VALUES (?, ?)");
-        $stmt_insert->execute([$petugas_id, $identifier]);
-        $success_vote = "Terima kasih! Vote Anda untuk petugas pilihan telah berhasil disimpan.";
-    }
+require_once '../../config/wilker.php';
+$wilker=sidia_public_wilker($pdo,'Voting Petugas','index.php');
+$wilker_id=$wilker['id'];
+// Tetap menggunakan kebijakan IP lama; pisahkan hak suara per wilker.
+$ip=$_SERVER['REMOTE_ADDR'] ?? '';
+$identifier=$wilker_id===sidia_induk($pdo) ? $ip : sha1($wilker_id.':'.$ip);
+$success_vote=false; $error_vote='';
+function sidia_my_vote($pdo,$wid,$identifier) {
+    return sidia_query($pdo,'SELECT p.nama_petugas FROM voting_petugas v JOIN petugas p ON p.id=v.petugas_id WHERE p.wilayah_kerja_id=? AND v.identifier_user=? LIMIT 1',[$wid,$identifier])->fetch();
 }
-
-// Ambil daftar petugas dari database
-$stmt_petugas = $pdo->query("SELECT * FROM petugas");
-$petugas_list = $stmt_petugas->fetchAll();
-
-// Cek status apakah user sudah vote sebelumnya
-$stmt_my_vote = $pdo->prepare("SELECT p.nama_petugas FROM voting_petugas v JOIN petugas p ON v.petugas_id = p.id WHERE v.identifier_user = ?");
-$stmt_my_vote->execute([$identifier]);
-$my_voted = $stmt_my_vote->fetch();
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['petugas_id'])) {
+    $petugas_id=(int)$_POST['petugas_id'];
+    $result=sidia_lock($pdo,'voting:'.$wilker_id,function() use($pdo,$wilker_id,$identifier,$petugas_id) {
+        if (!sidia_query($pdo,'SELECT id FROM petugas WHERE id=? AND wilayah_kerja_id=?',[$petugas_id,$wilker_id])->fetchColumn()) return 'invalid';
+        if (sidia_my_vote($pdo,$wilker_id,$identifier)) return 'duplicate';
+        sidia_query($pdo,'INSERT INTO voting_petugas (petugas_id,identifier_user) VALUES (?,?)',[$petugas_id,$identifier]);
+        return 'ok';
+    });
+    if ($result==='ok') $success_vote='Terima kasih! Vote Anda telah berhasil disimpan.';
+    else $error_vote=$result==='duplicate' ? 'Anda sudah melakukan voting untuk wilker ini dari perangkat/jaringan ini!' : 'Petugas tidak tersedia di wilayah kerja ini.';
+}
+$petugas_list=sidia_query($pdo,'SELECT * FROM petugas WHERE wilayah_kerja_id=? ORDER BY nama_petugas',[$wilker_id])->fetchAll();
+$my_voted=sidia_my_vote($pdo,$wilker_id,$identifier);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -50,7 +40,7 @@ $my_voted = $stmt_my_vote->fetch();
     <div class="container">
         <div class="card">
             <h2>Voting Petugas Terbaik</h2>
-            <p class="wilker-note">Wilayah Kerja: <strong>Wilker Induk</strong> — Pilih petugas teladan dengan pelayanan terbaik.</p>
+            <p class="wilker-note">Wilayah Kerja: <strong><?= sidia_h($wilker['nama_wilker']) ?></strong> · <a href="index.php">Ganti Wilker</a> — Pilih petugas teladan dengan pelayanan terbaik.</p>
 
             <?php if ($success_vote): ?>
                 <div class="alert-success"><?= $success_vote; ?></div>

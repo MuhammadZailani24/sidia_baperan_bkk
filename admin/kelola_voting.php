@@ -1,21 +1,17 @@
 <?php
-session_start();
-if (!isset($_SESSION['admin_logged'])) { header("Location: index.php"); exit; }
-require_once '../config/database.php';
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+require_once '../config/wilker.php';
+$wilker_id=sidia_admin_wilker($pdo);
+$page='kelola_voting.php?wilker_id='.$wilker_id;
 
 // --- BLOK KHUSUS AJAX (AUTO REFRESH DATA SAJA) ---
 if (isset($_GET['ajax'])) {
-    $stmt_rekap = $pdo->query("
-        SELECT p.*, COUNT(v.id) as total_suara 
-        FROM petugas p 
-        LEFT JOIN voting_petugas v ON p.id = v.petugas_id 
-        GROUP BY p.id 
-        ORDER BY total_suara DESC
-    ");
+    $stmt_rekap = sidia_query($pdo,"SELECT p.*, w.nama_wilker, (SELECT COUNT(*) FROM voting_petugas v WHERE v.petugas_id=p.id) AS total_suara FROM petugas p LEFT JOIN wilayah_kerja w ON w.id=p.wilayah_kerja_id".($wilker_id?' WHERE p.wilayah_kerja_id=?':'')." ORDER BY total_suara DESC, p.id",$wilker_id?[$wilker_id]:[]);
     $rekap_voting = $stmt_rekap->fetchAll();
     
     if (empty($rekap_voting)) {
-        echo '<tr><td colspan="4" style="text-align: center; color: #777;">Belum ada data petugas.</td></tr>';
+        echo '<tr><td colspan="5" style="text-align: center; color: #777;">Belum ada data petugas.</td></tr>';
     } else {
         $no = 1; 
         foreach ($rekap_voting as $row) {
@@ -23,6 +19,7 @@ if (isset($_GET['ajax'])) {
             <tr>
                 <td><strong>#<?= $no++; ?>. <?= htmlspecialchars($row['nama_petugas']); ?></strong></td>
                 <td><?= htmlspecialchars($row['jabatan']); ?></td>
+                <td><?= sidia_h($row['nama_wilker']); ?></td>
                 <td>
                     <span style="font-weight: bold; color: #e83e8c; font-size: 1.1rem;"><?= $row['total_suara']; ?> Suara</span>
                     <div style="background: #e9ecef; border-radius: 4px; margin-top: 5px; height: 10px; width: 100%; overflow: hidden;">
@@ -30,7 +27,7 @@ if (isset($_GET['ajax'])) {
                     </div>
                 </td>
                 <td>
-                    <a href="kelola_voting.php?hapus=<?= $row['id']; ?>" class="btn btn-danger" onclick="return confirm('Hapus petugas ini?');">Hapus</a>
+                    <form method="POST" action="<?= sidia_h($page) ?>" onsubmit="return confirm('Hapus petugas ini?');"><input type="hidden" name="csrf" value="<?= sidia_h(sidia_csrf()) ?>"><input type="hidden" name="id" value="<?= $row['id'] ?>"><button type="submit" name="hapus" class="btn btn-danger">Hapus</button></form>
                 </td>
             </tr>
             <?php
@@ -40,24 +37,24 @@ if (isset($_GET['ajax'])) {
 }
 // --- AKHIR BLOK AJAX ---
 
-// Tambah Petugas Baru
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tambah_petugas'])) {
-    $nama_petugas = trim($_POST['nama_petugas']);
-    $jabatan = trim($_POST['jabatan']);
-
-    $stmt = $pdo->prepare("INSERT INTO petugas (nama_petugas, jabatan) VALUES (?, ?)");
-    $stmt->execute([$nama_petugas, $jabatan]);
-    header("Location: kelola_voting.php");
-    exit;
-}
-
-// Hapus Petugas
-if (isset($_GET['hapus'])) {
-    $id = (int)$_GET['hapus'];
-    $stmt = $pdo->prepare("DELETE FROM petugas WHERE id = ?");
-    $stmt->execute([$id]);
-    header("Location: kelola_voting.php");
-    exit;
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    sidia_check_csrf();
+    if (isset($_POST['tambah_petugas'])) {
+        $wid=sidia_get_wilker($pdo,$_POST['petugas_wilker']??null);
+        $nama=trim($_POST['nama_petugas']??''); $jabatan=trim($_POST['jabatan']??'');
+        if ($wid===null || $nama==='' || $jabatan==='') { http_response_code(400); exit('Lengkapi data petugas dan wilker.'); }
+        sidia_lock($pdo,'voting:'.$wid,function()use($pdo,$wid,$nama,$jabatan){sidia_query($pdo,'INSERT INTO petugas (nama_petugas,jabatan,wilayah_kerja_id) VALUES (?,?,?)',[$nama,$jabatan,$wid]);});
+        header('Location: kelola_voting.php?wilker_id='.$wid); exit;
+    }
+    if (isset($_POST['hapus'])) {
+        $id=(int)($_POST['id']??0);
+        $wid=(int)sidia_query($pdo,'SELECT wilayah_kerja_id FROM petugas WHERE id=?',[$id])->fetchColumn();
+        if ($wid && (!$wilker_id || $wid===$wilker_id)) {
+            try { sidia_lock($pdo,'voting:'.$wid,function()use($pdo,$wid,$id){sidia_query($pdo,'DELETE FROM petugas WHERE id=? AND wilayah_kerja_id=?',[$id,$wid]);}); }
+            catch(PDOException $e) {header('Location: '.$page.'&msg=hapus_gagal');exit;}
+        }
+        header('Location: '.$page); exit;
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -79,7 +76,9 @@ if (isset($_GET['hapus'])) {
 
         <div class="card" style="margin-bottom: 20px;">
             <h2>Tambah Petugas Baru</h2>
-            <form action="" method="POST" style="margin-top: 15px;">
+            <form action="<?= sidia_h($page) ?>" method="POST" style="margin-top: 15px;">
+                <input type="hidden" name="csrf" value="<?= sidia_h(sidia_csrf()) ?>">
+                <div class="form-group"><label>Wilayah Kerja</label><select name="petugas_wilker" required><option value="">Pilih Wilker</option><?php sidia_options($pdo,$wilker_id); ?></select></div>
                 <div class="form-group">
                     <label>Nama Petugas & Gelar</label>
                     <input type="text" name="nama_petugas" class="input-ketik" required placeholder="Contoh: Dr. Ahmad Fauzi">
@@ -94,11 +93,14 @@ if (isset($_GET['hapus'])) {
 
         <div class="card">
             <h2>Rekapitulasi Poin Voting Petugas (Real-Time)</h2>
+            <?php sidia_filter_form($pdo,$wilker_id); ?>
+            <?php if (($_GET['msg']??'')==='hapus_gagal'): ?><p>Petugas tidak dapat dihapus karena masih memiliki data terkait.</p><?php endif; ?>
             <table class="table">
                 <thead>
                     <tr>
                         <th>Peringkat / Nama Petugas</th>
                         <th>Jabatan</th>
+                        <th>Wilker</th>
                         <th>Total Poin Suara</th>
                         <th>Aksi</th>
                     </tr>
@@ -143,7 +145,7 @@ if (isset($_GET['hapus'])) {
             if(isEditing) return; // Abaikan request jika sedang mengetik
             
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', 'kelola_voting.php?ajax=1', true);
+            xhr.open('GET', '<?= $page ?>&ajax=1', true);
             xhr.onload = function() {
                 if (this.status == 200) {
                     document.getElementById('data-tabel').innerHTML = this.responseText;

@@ -1,6 +1,7 @@
 <?php
-session_start();
-require_once '../config/database.php';
+require_once '../config/admin_session.php';
+sidia_session_start();
+require_once '../config/wilker.php';
 
 // Jika sudah login, langsung arahkan ke dashboard
 if (isset($_SESSION['admin_logged'])) {
@@ -19,8 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $admin = $stmt->fetch();
 
     if ($admin && password_verify($password, $admin['password'])) {
+        session_regenerate_id(true);
+        $_SESSION['sidia_csrf'] = bin2hex(random_bytes(32));
         $_SESSION['admin_logged'] = true;
         $_SESSION['admin_nama'] = $admin['nama_lengkap'];
+        session_write_close();
         header("Location: dashboard.php");
         exit;
     } else {

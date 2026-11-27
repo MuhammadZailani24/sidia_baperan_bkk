@@ -1,47 +1,60 @@
 <?php
-require_once '../../config/database.php';
+require_once '../../config/berkas_permohonan.php';
 
-$wilker_id = isset($_GET['wilker_id']) ? (int)$_GET['wilker_id'] : 0;
-
-$stmt_w = $pdo->prepare("SELECT * FROM wilayah_kerja WHERE id = ? AND id > 1");
-$stmt_w->execute([$wilker_id]);
-$wilker = $stmt_w->fetch();
-
-if (!$wilker) {
-    header("Location: pilih_wilker.php");
-    exit;
-}
-
+$wilker = sidia_public_wilker($pdo, 'Pilih Wilayah Kerja Izin Angkut Jenazah', 'form.php');
+$wilker_id = $wilker['id'];
 $success_code = '';
 $success_id = '';
+$error = '';
 
-$stmt_last_id = $pdo->query("SELECT id_permohonan FROM permohonan_jenazah ORDER BY id DESC LIMIT 1");
-$last_id_row = $stmt_last_id->fetch();
-
-if ($last_id_row && !empty($last_id_row['id_permohonan'])) {
-    $last_num = (int) substr($last_id_row['id_permohonan'], 5);
-    $next_num = $last_num + 1;
-    $id_permohonan_display = 'SIAJ-' . str_pad($next_num, 3, '0', STR_PAD_LEFT);
-} else {
-    $id_permohonan_display = 'SIAJ-001';
-}
+$id_permohonan_display = sidia_next_request($pdo, 'permohonan_jenazah', 'SIAJ-');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id_permohonan      = trim($_POST['id_permohonan']);
+    try {
+        if (empty($_POST)) throw new DomainException('Data tidak diterima. Total ukuran unggahan mungkin melebihi post_max_size server.');
+        sb_validate_base('jenazah');
+        $identity = sb_validate_identity();
+        $attachments = sb_validate_uploads('jenazah', $identity);
     $email_pemohon      = trim($_POST['email_pemohon']);
     $nama_pemohon_cargo = trim($_POST['nama_pemohon_cargo']);
     $no_hp_pemohon      = trim($_POST['no_hp_pemohon']);
     $perusahaan_cargo   = trim($_POST['perusahaan_cargo']);
 
-    do {
-        $kode_unik = 'JNZ-' . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
-        $stmt_check = $pdo->prepare("SELECT id FROM permohonan_jenazah WHERE kode_unik = ?");
-        $stmt_check->execute([$kode_unik]);
-    } while ($stmt_check->rowCount() > 0);
+    [$id_permohonan, $kode_unik] = sidia_lock($pdo, 'permohonan_jenazah', function () use ($pdo, $identity, $attachments, $email_pemohon, $wilker_id, $nama_pemohon_cargo, $no_hp_pemohon, $perusahaan_cargo) {
+        $id_permohonan = sidia_next_request($pdo, 'permohonan_jenazah', 'SIAJ-');
+        do {
+            $kode_unik = 'JNZ-' . strtoupper(bin2hex(random_bytes(3)));
+            $stmt_check = $pdo->prepare("SELECT id FROM permohonan_jenazah WHERE kode_unik = ?");
+            $stmt_check->execute([$kode_unik]);
+        } while ($stmt_check->fetchColumn() !== false);
 
-    $stmt = $pdo->prepare("INSERT INTO permohonan_jenazah (id_permohonan, kode_unik, wilayah_kerja_id, email_pemohon, nama_pemohon_cargo, no_hp_pemohon, perusahaan_cargo, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')");
-    $stmt->execute([$id_permohonan, $kode_unik, $wilker_id, $email_pemohon, $nama_pemohon_cargo, $no_hp_pemohon, $perusahaan_cargo]);
+        $pdo->beginTransaction();
+        try {
+            sb_store($pdo, 'jenazah', $id_permohonan, $identity, $attachments);
+        $stmt = $pdo->prepare("INSERT INTO permohonan_jenazah (id_permohonan, kode_unik, wilayah_kerja_id, email_pemohon, nama_pemohon_cargo, no_hp_pemohon, perusahaan_cargo, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')");
+        $stmt->execute([$id_permohonan, $kode_unik, $wilker_id, $email_pemohon, $nama_pemohon_cargo, $no_hp_pemohon, $perusahaan_cargo]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+        return [$id_permohonan, $kode_unik];
+    });
 
+    } catch (DomainException $e) {
+        $error = $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('SIDIA gagal simpan permohonan: ' . $e->getMessage());
+        $error = 'Permohonan gagal disimpan. Silakan coba kembali atau hubungi admin.';
+    }
+    if ($error === '') {
+    $success_code = $kode_unik;
+    $success_id = $id_permohonan;
+    try {
+    $email_pemohon = sidia_h($email_pemohon);
+    $nama_pemohon_cargo = sidia_h($nama_pemohon_cargo);
+    $no_hp_pemohon = sidia_h($no_hp_pemohon);
+    $perusahaan_cargo = sidia_h($perusahaan_cargo);
     // === KIRIM NOTIFIKASI TELEGRAM DENGAN TOMBOL AKSI CEPAT ===
     $pesan_telegram = "⚰️ <b>PERMOHONAN IZIN ANGKUT JENAZAH</b>\n\n" .
                       "🆔 ID Permohonan: <b>{$id_permohonan}</b>\n" .
@@ -82,8 +95,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (function_exists('kirimNotifikasiEmail')) kirimNotifikasiEmail($subjek_email, $pesan_email);
     // ==========================================
 
-    $success_code = $kode_unik;
-    $success_id = $id_permohonan;
+    } catch (Throwable $e) { error_log('SIDIA notifikasi: ' . $e->getMessage()); }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -93,6 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Permohonan Izin Angkut Jenazah - SIDIA BAPERAN</title>
     <link rel="stylesheet" href="../../assets/css/jenazah.css?v=<?= time(); ?>">
+    <link rel="stylesheet" href="../../assets/css/berkas_permohonan.css?v=1">
+    <script src="../../assets/js/berkas_permohonan.js?v=1" defer></script>
 </head>
 <body>
     <script>
@@ -121,31 +136,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <a href="../../index.php" class="btn-back">&larr; Kembali ke Beranda</a>
                 </div>
             <?php else: ?>
-                <form action="" method="POST">
+                <?php if ($error !== ''): ?><div class="sb-error" role="alert"><?= sidia_h($error) ?><br><small>Silakan pilih ulang berkas sebelum mengirim kembali.</small></div><?php endif; ?>
+                <form action="?wilker_id=<?= (int)$wilker_id ?>" method="POST" enctype="multipart/form-data" data-sb-form>
                     
                     <div class="form-group">
                         <label>ID Permohonan <span class="required">*</span></label>
-                        <input type="text" name="id_permohonan" value="<?= $id_permohonan_display; ?>" readonly>
+                        <input type="text" name="id_permohonan" value="<?= $id_permohonan_display; ?>" readonly title="Nomor final ditetapkan saat pengiriman">
                     </div>
 
                     <div class="form-group">
                         <label>Alamat Email (Wajib Gmail) <span class="required">*</span></label>
                         <span class="help-text">*Notifikasi status dokumen akan dikirimkan ke email ini.</span>
-                        <input type="text" inputmode="email" name="email_pemohon" required placeholder="contoh: nama@gmail.com" pattern=".*@gmail\.com$" title="Harap masukkan alamat email berakhiran @gmail.com">
+                        <input type="text" inputmode="email" name="email_pemohon" value="<?= sidia_h(sb_old('email_pemohon')) ?>" required placeholder="contoh: nama@gmail.com" pattern=".*@gmail\.com$" title="Harap masukkan alamat email berakhiran @gmail.com">
                     </div>
 
                     <div class="form-group">
                         <label>Nama Pemohon (Cargo) <span class="required">*</span></label>
-                        <input type="text" name="nama_pemohon_cargo" required placeholder="Jawaban Anda">
+                        <input type="text" name="nama_pemohon_cargo" value="<?= sidia_h(sb_old('nama_pemohon_cargo')) ?>" required placeholder="Jawaban Anda">
                     </div>
                     <div class="form-group">
                         <label>No Handphone Pemohon (Cargo) <span class="required">*</span></label>
-                        <input type="text" name="no_hp_pemohon" required placeholder="Jawaban Anda">
+                        <input type="text" name="no_hp_pemohon" value="<?= sidia_h(sb_old('no_hp_pemohon')) ?>" required placeholder="Jawaban Anda">
                     </div>
                     <div class="form-group">
                         <label>Perusahaan Cargo <span class="required">*</span></label>
-                        <input type="text" name="perusahaan_cargo" required placeholder="Jawaban Anda">
+                        <input type="text" name="perusahaan_cargo" value="<?= sidia_h(sb_old('perusahaan_cargo')) ?>" required placeholder="Jawaban Anda">
                     </div>
+                    <?php sb_render_fields(); ?>
+                    <?php sb_render_uploads('jenazah'); ?>
                     <button type="submit" class="btn-submit">Kirim Permohonan</button>
                 </form>
                 <div class="back-wrap">

@@ -1,9 +1,9 @@
 <?php
-session_start();
-if (!isset($_SESSION['admin_logged'])) {
-    header("Location: index.php");
-    exit;
-}
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+require_once '../config/wilker.php';
+$wilker_id=sidia_admin_wilker($pdo,false);
+$wilker=sidia_wilkers($pdo)[$wilker_id];
 
 // Deteksi otomatis URL aplikasi Anda (Domain Cloudflare Tunnel atau IP Lokal)
 $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
@@ -13,7 +13,7 @@ $uri = $_SERVER['REQUEST_URI'];
 $base_path = substr($uri, 0, strpos($uri, '/admin/'));
 
 // URL Tepat menuju halaman ambil antrian
-$url_antrian = $protocol . "://" . $host . $base_path . "/modules/antrian/index.php";
+$url_antrian = $protocol . "://" . $host . $base_path . "/modules/antrian/index.php?wilker_id=" . $wilker_id;
 
 // Gunakan API Gratis untuk generate QR Code resolusi sangat tinggi (1000x1000) dengan margin
 $qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=1000x1000&margin=20&data=" . urlencode($url_antrian);
@@ -285,6 +285,7 @@ $qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=1000x1000&marg
 
             <!-- Area Scan QR Code -->
             <div class="scan-title-box">AMBIL TIKET ANTRIAN DI SINI</div>
+            <p style="font-weight:700; margin:0 0 12px;">Wilker <?= sidia_h($wilker['nama_wilker']) ?></p>
 
             <div class="qr-wrapper">
                 <img src="<?= $qr_image_url; ?>" alt="QR Code URL Antrian">

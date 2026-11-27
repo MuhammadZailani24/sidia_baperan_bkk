@@ -80,7 +80,7 @@
                 <div class="menu-body">
                     <h3>Clearance In</h3>
                     <p>Permohonan dokumen clearance kedatangan sarana pengangkut.</p>
-                    <span class="badge-wilker">Khusus Wilker Induk</span>
+                    <span class="badge-wilker">Semua Wilker</span>
                 </div>
                 <span class="go" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -95,7 +95,7 @@
                 <div class="menu-body">
                     <h3>Izin Angkut Jenazah</h3>
                     <p>Permohonan penerbitan surat izin pengangkutan jenazah ke berbagai wilayah.</p>
-                    <span class="badge-wilker">BSN, Kotabaru, Batulicin</span>
+                    <span class="badge-wilker">Semua Wilker</span>
                 </div>
                 <span class="go" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -110,7 +110,7 @@
                 <div class="menu-body">
                     <h3>Antrian Dokumen</h3>
                     <p>Ambil nomor antrian pelayanan dokumen kesehatan di loket.</p>
-                    <span class="badge-wilker">Khusus Wilker Induk</span>
+                    <span class="badge-wilker">Semua Wilker</span>
                 </div>
                 <span class="go" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -125,7 +125,7 @@
                 <div class="menu-body">
                     <h3>Voting Petugas</h3>
                     <p>Beri penilaian untuk petugas dengan pelayanan terbaik bulan ini.</p>
-                    <span class="badge-wilker">Khusus Wilker Induk</span>
+                    <span class="badge-wilker">Semua Wilker</span>
                 </div>
                 <span class="go" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>

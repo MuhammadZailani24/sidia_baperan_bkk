@@ -1,12 +1,11 @@
 <?php
-session_start();
-require_once '../config/database.php';
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+require_once '../config/wilker.php';
 
-// Pastikan hanya admin yang bisa mengakses (Sesuaikan dengan session admin Anda)
-// if (!isset($_SESSION['admin_logged_in'])) { header("Location: login.php"); exit; }
 
 // Ambil data clearance
-$stmt = $pdo->query("SELECT * FROM permohonan_clearance ORDER BY created_at DESC");
+$stmt = sidia_report($pdo,'permohonan_clearance',sidia_admin_wilker($pdo),true);
 $data_clearance = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
@@ -74,6 +73,7 @@ $data_clearance = $stmt->fetchAll();
             <tr>
                 <th width="3%">No</th>
                 <th width="12%">ID Permohonan</th>
+                <th>Wilker</th>
                 <th width="15%">Keagenan</th>
                 <th width="15%">Nama Kapal</th>
                 <th width="15%">Tgl & Jam Datang</th>
@@ -86,6 +86,7 @@ $data_clearance = $stmt->fetchAll();
             <tr>
                 <td style="text-align: center;"><?= $no++; ?></td>
                 <td style="text-align: center;"><strong><?= htmlspecialchars($row['id_permohonan']); ?></strong></td>
+                <td><?= sidia_h($row['nama_wilker']); ?></td>
                 <td><?= htmlspecialchars($row['keagenan_pelayaran']); ?></td>
                 <td><?= htmlspecialchars($row['nama_kapal']); ?> (<?= htmlspecialchars($row['besar_kapal_grt']); ?> GRT)</td>
                 <td><?= htmlspecialchars($row['tanggal_kedatangan']); ?> <br> <?= htmlspecialchars($row['jam_kedatangan']); ?></td>

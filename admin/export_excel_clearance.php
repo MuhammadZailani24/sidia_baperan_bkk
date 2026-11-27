@@ -1,7 +1,8 @@
 <?php
-session_start();
-if (!isset($_SESSION['admin_logged'])) { header("Location: index.php"); exit; }
-require_once '../config/database.php';
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+
+require_once '../config/wilker.php';
 
 // Header untuk memaksa browser mengunduh sebagai file Excel (.xls)
 header("Content-Type: application/vnd-ms-excel");
@@ -9,7 +10,7 @@ header("Content-Disposition: attachment; filename=Laporan_Clearance_In_" . date(
 header("Pragma: no-cache");
 header("Expires: 0");
 
-$stmt = $pdo->query("SELECT p.*, w.nama_wilker FROM permohonan_clearance p JOIN wilayah_kerja w ON p.wilayah_kerja_id = w.id ORDER BY p.created_at DESC");
+$stmt = sidia_report($pdo,'permohonan_clearance',sidia_admin_wilker($pdo),true);
 $data = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>

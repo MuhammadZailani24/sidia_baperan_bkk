@@ -1,41 +1,21 @@
 <?php
-require_once '../../config/database.php';
-date_default_timezone_set('Asia/Makassar'); // Sesuaikan timezone jika diperlukan
-
-// --- BLOK KHUSUS AJAX (AUTO REFRESH NOMOR PANGGILAN) ---
-if (isset($_GET['ajax'])) {
-    $stmt_current = $pdo->query("SELECT nomor_antrian FROM antrian WHERE status = 'Sedang dilayani' ORDER BY id DESC LIMIT 1");
-    $current_served = $stmt_current->fetchColumn();
-    // Jika tidak ada panggilan, kirim '---'. Jika ada, kirim nomor urutnya
-    echo $current_served ? $current_served : '---';
-    exit;
+require_once '../../config/wilker.php';
+$wilker = sidia_public_wilker($pdo, 'Antrian Dokumen', 'index.php');
+$wilker_id = $wilker['id'];
+function current_queue($pdo, $wid) {
+    return sidia_query($pdo,"SELECT nomor_antrian FROM antrian WHERE wilayah_kerja_id=? AND status='Sedang dilayani' ORDER BY id DESC LIMIT 1",[$wid])->fetchColumn() ?: '---';
 }
-// --- AKHIR BLOK AJAX ---
-
-$nomor_baru = '';
-
-// Proses jika tombol ambil antrian diklik
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ambil_antrian'])) {
-    $stmt_last = $pdo->query("SELECT nomor_antrian FROM antrian ORDER BY id DESC LIMIT 1");
-    $last_queue = $stmt_last->fetchColumn();
-
-    if ($last_queue) {
-        $last_num = (int) substr($last_queue, 2);
-        $next_num = $last_num + 1;
-    } else {
-        $next_num = 1;
-    }
-
-    $nomor_baru = 'A-' . str_pad($next_num, 3, '0', STR_PAD_LEFT);
-
-    $stmt_insert = $pdo->prepare("INSERT INTO antrian (nomor_antrian, status) VALUES (?, 'Sedang dalam antrian')");
-    $stmt_insert->execute([$nomor_baru]);
+if (isset($_GET['ajax'])) { header('Cache-Control: no-store'); echo current_queue($pdo,$wilker_id); exit; }
+$nomor_baru='';
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['ambil_antrian'])) {
+    $nomor_baru=sidia_lock($pdo,'antrian:'.$wilker_id,function() use($pdo,$wilker_id) {
+        $max=sidia_query($pdo,"SELECT MAX(CAST(SUBSTRING(nomor_antrian,3) AS UNSIGNED)) FROM antrian WHERE wilayah_kerja_id=?",[$wilker_id])->fetchColumn();
+        $nomor='A-'.str_pad((string)((int)$max+1),3,'0',STR_PAD_LEFT);
+        sidia_query($pdo,"INSERT INTO antrian (nomor_antrian,status,wilayah_kerja_id) VALUES (?,'Sedang dalam antrian',?)",[$nomor,$wilker_id]);
+        return $nomor;
+    });
 }
-
-// Menampilkan antrian yang "Sedang Dilayani" saat ini
-$stmt_current = $pdo->query("SELECT nomor_antrian FROM antrian WHERE status = 'Sedang dilayani' ORDER BY id DESC LIMIT 1");
-$current_served = $stmt_current->fetchColumn();
-$current_served = $current_served ? $current_served : '---';
+$current_served=current_queue($pdo,$wilker_id);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -56,7 +36,7 @@ $current_served = $current_served ? $current_served : '---';
 
         <div class="header-title">
             <h2>Loket Pelayanan</h2>
-            <p>Balai Kekarantinaan Kesehatan Kelas 1 Banjarmasin</p>
+            <p>Balai Kekarantinaan Kesehatan Kelas 1 Banjarmasin</p><p><strong>Wilker <?= sidia_h($wilker['nama_wilker']) ?></strong> · <a href="index.php">Ganti Wilker</a></p>
         </div>
 
         <?php if ($nomor_baru): ?>
@@ -65,6 +45,7 @@ $current_served = $current_served ? $current_served : '---';
                 <h4 style="margin: 0; color: #0a6b67; font-size: 1.1rem; text-transform: uppercase;">Kekarantinaan Kesehatan<br>Kelas 1 Banjarmasin</h4>
                 <hr style="border: 0; border-top: 1px solid #d3e1e2; margin: 15px 0;">
                 
+                <p style="color:#0a6b67;font-weight:bold;">Wilker <?= sidia_h($wilker['nama_wilker']) ?></p>
                 <p class="tiket-label" style="color: #52666e; margin-bottom: 5px; font-weight: 600;">Nomor Antrian Anda:</p>
                 <h1 style="font-size: 3.8rem; color: #0f766e; margin: 10px 0; line-height: 1;"><?= htmlspecialchars($nomor_baru); ?></h1>
                 
@@ -75,7 +56,7 @@ $current_served = $current_served ? $current_served : '---';
             <!-- TOMBOL AKSI (SIMPAN FOTO & SELESAI) -->
             <div style="display: flex; gap: 10px; margin-top: 15px;">
                 <button onclick="simpanTiket()" class="btn-ambil" style="flex: 1; background-color: #0ea5e9; border: none; cursor: pointer; color: white;">📸 Simpan Foto</button>
-                <a href="index.php" class="btn-ambil btn-link" style="flex: 1; text-align: center; box-sizing: border-box;">✅ Selesai</a>
+                <a href="index.php?wilker_id=<?= $wilker_id ?>" class="btn-ambil btn-link" style="flex: 1; text-align: center; box-sizing: border-box;">✅ Selesai</a>
             </div>
             
             <script>
@@ -87,7 +68,7 @@ $current_served = $current_served ? $current_served : '---';
                         backgroundColor: "#ffffff" // Paksa background putih (penting jika pengunjung pakai Dark Mode)
                     }).then(canvas => {
                         const link = document.createElement('a');
-                        link.download = 'Tiket_Antrian_<?= htmlspecialchars($nomor_baru); ?>.png';
+                        link.download = 'Tiket_Antrian_<?= $wilker_id ?>_<?= htmlspecialchars($nomor_baru); ?>.png';
                         link.href = canvas.toDataURL('image/png');
                         link.click();
                     });
@@ -299,7 +280,7 @@ $current_served = $current_served ? $current_served : '---';
             if (!el) return;
 
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', 'index.php?ajax=1', true);
+            xhr.open('GET', 'index.php?wilker_id=<?= $wilker_id ?>&ajax=1', true);
             xhr.onload = function () {
                 if (this.status == 200) {
                     let nomorBaru = this.responseText.trim();

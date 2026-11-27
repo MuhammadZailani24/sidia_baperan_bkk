@@ -1,11 +1,15 @@
 <?php
-require_once '../config/database.php'; 
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+require_once '../config/wilker.php'; 
 
-$current_page = basename($_SERVER['PHP_SELF']);
+$wilker_id=sidia_admin_wilker($pdo,false);
+$wilker=sidia_wilkers($pdo)[$wilker_id];
+$current_page='kelola_antrian.php?wilker_id='.$wilker_id;
 
 // --- BLOK KHUSUS AJAX (AUTO REFRESH DATA SAJA) ---
 if (isset($_GET['ajax'])) {
-    $stmt_list = $pdo->query("SELECT * FROM antrian ORDER BY id ASC");
+    $stmt_list = sidia_query($pdo,'SELECT * FROM antrian WHERE wilayah_kerja_id=? ORDER BY id ASC',[$wilker_id]);
     $data_antrian = $stmt_list->fetchAll();
 
     // Cek apakah ada yang sedang dilayani di loket
@@ -22,7 +26,7 @@ if (isset($_GET['ajax'])) {
             ?>
             <tr>
                 <td style="font-size: 1.3rem; font-weight: bold; color: #0f766e;"><?= $row['nomor_antrian']; ?></td>
-                <td><?= date('d-m-Y H:i', strtotime($row['waktu_ambil'])); ?> WIB</td>
+                <td><?= date('d-m-Y H:i', strtotime($row['waktu_ambil'])); ?> WITA</td>
                 <td>
                     <?php if ($row['status'] == 'Sedang dalam antrian'): ?>
                         <span class="badge-wait">⏳ Menunggu</span>
@@ -40,12 +44,12 @@ if (isset($_GET['ajax'])) {
                             <span class="btn-action btn-disabled" onclick="alert('⚠ Loket penuh! Selesaikan dulu nomor yang sedang dilayani.');">📢 Panggil</span>
                         <?php else: ?>
                             <!-- Loket kosong (misal baru buka / baru reset), PANGGIL MANUAL -->
-                            <a href="<?= $current_page; ?>?action=panggil&id=<?= $row['id']; ?>" class="btn-action btn-panggil">📢 Panggil Manual</a>
+                            <form method="POST" action="<?= sidia_h($current_page) ?>"><input type="hidden" name="csrf" value="<?= sidia_h(sidia_csrf()) ?>"><input type="hidden" name="id" value="<?= $row['id'] ?>"><button name="action" value="panggil" class="btn-action btn-panggil" type="submit">📢 Panggil Manual</button></form>
                         <?php endif; ?>
 
                     <?php elseif ($row['status'] == 'Sedang dilayani'): ?>
                         <!-- Tombol Sakti: Selesaikan yang ini, dan langsung tarik yang berikutnya -->
-                        <a href="<?= $current_page; ?>?action=selesai&id=<?= $row['id']; ?>" class="btn-action btn-selesai">✔ Selesai & Panggil Berikutnya</a>
+                        <form method="POST" action="<?= sidia_h($current_page) ?>"><input type="hidden" name="csrf" value="<?= sidia_h(sidia_csrf()) ?>"><input type="hidden" name="id" value="<?= $row['id'] ?>"><button name="action" value="selesai" class="btn-action btn-selesai" type="submit">✔ Selesai & Panggil Berikutnya</button></form>
                     <?php else: ?>
                         <span style="color: #94a3b8; font-size: 0.9rem; font-weight: 500;">Tuntas</span>
                     <?php endif; ?>
@@ -54,60 +58,39 @@ if (isset($_GET['ajax'])) {
             <?php
         }
     } else {
-        echo '<tr><td colspan="4" style="text-align: center; color: #64748b; padding: 40px 0;">Belum ada pengunjung yang mengambil antrian hari ini.</td></tr>';
+        echo '<tr><td colspan="4" style="text-align: center; color: #64748b; padding: 40px 0;">Belum ada antrian untuk wilker ini.</td></tr>';
     }
     exit; 
 }
 // --- AKHIR BLOK AJAX ---
 
 
-// --- PROSES AKSI KLIK ADMIN ---
-if (isset($_GET['action']) && isset($_GET['id'])) {
-    $id_antrian = (int) $_GET['id'];
-    $action = $_GET['action'];
-
-    // 1. Aksi Panggil Manual (Khusus untuk memulai / A-001)
-    if ($action == 'panggil') {
-        $stmt_check = $pdo->query("SELECT COUNT(*) FROM antrian WHERE status = 'Sedang dilayani'");
-        if ($stmt_check->fetchColumn() > 0) {
-            header("Location: " . $current_page . "?msg=error_panggil");
-            exit;
-        } else {
-            $stmt = $pdo->prepare("UPDATE antrian SET status = 'Sedang dilayani' WHERE id = ?");
-            $stmt->execute([$id_antrian]);
-            header("Location: " . $current_page . "?msg=panggil");
-            exit;
-        }
-    }
-    
-    // 2. Aksi Centang Selesai & PANGGIL OTOMATIS SELANJUTNYA (Khusus A-002, A-003, dst)
-    if ($action == 'selesai') {
-        // Selesaikan dokumen saat ini
-        $stmt = $pdo->prepare("UPDATE antrian SET status = 'Sudah Dilayani' WHERE id = ?");
-        $stmt->execute([$id_antrian]);
-
-        // Cari nomor antrean berikutnya yang berstatus menunggu (Secara Urut)
-        $stmt_next = $pdo->query("SELECT id FROM antrian WHERE status = 'Sedang dalam antrian' ORDER BY id ASC LIMIT 1");
-        $next_id = $stmt_next->fetchColumn();
-
-        if ($next_id) {
-            // Jika ada antrean selanjutnya, langsung panggil otomatis!
-            $stmt_call = $pdo->prepare("UPDATE antrian SET status = 'Sedang dilayani' WHERE id = ?");
-            $stmt_call->execute([$next_id]);
-            header("Location: " . $current_page . "?msg=selesai_auto_panggil");
-        } else {
-            // Jika antrean di belakangnya sudah habis/kosong
-            header("Location: " . $current_page . "?msg=selesai_habis");
-        }
-        exit;
-    }
-}
-
-// 3. Aksi Reset
-if (isset($_POST['reset_antrian'])) {
-    $pdo->query("TRUNCATE TABLE antrian");
-    header("Location: " . $current_page . "?msg=reset");
-    exit;
+// Semua aksi loket dikunci per wilker untuk mencegah dua admin memanggil sekaligus.
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+    sidia_check_csrf();
+    $action=isset($_POST['reset_antrian'])?'reset':($_POST['action']??'');
+    $id=(int)($_POST['id']??0);
+    $msg=sidia_lock($pdo,'antrian:'.$wilker_id,function() use($pdo,$wilker_id,$action,$id) {
+        $pdo->beginTransaction();
+        try {
+            $msg='stale';
+            if ($action==='reset') {
+                sidia_query($pdo,'DELETE FROM antrian WHERE wilayah_kerja_id=?',[$wilker_id]); $msg='reset';
+            } elseif ($action==='panggil') {
+                $busy=sidia_query($pdo,"SELECT COUNT(*) FROM antrian WHERE wilayah_kerja_id=? AND status='Sedang dilayani'",[$wilker_id])->fetchColumn();
+                if ($busy) $msg='error_panggil';
+                else if (sidia_query($pdo,"UPDATE antrian SET status='Sedang dilayani' WHERE id=? AND wilayah_kerja_id=? AND status='Sedang dalam antrian'",[$id,$wilker_id])->rowCount()===1) $msg='panggil';
+            } elseif ($action==='selesai') {
+                if (sidia_query($pdo,"UPDATE antrian SET status='Sudah Dilayani' WHERE id=? AND wilayah_kerja_id=? AND status='Sedang dilayani'",[$id,$wilker_id])->rowCount()===1) {
+                    $next=sidia_query($pdo,"SELECT id FROM antrian WHERE wilayah_kerja_id=? AND status='Sedang dalam antrian' ORDER BY id ASC LIMIT 1",[$wilker_id])->fetchColumn();
+                    if ($next) { sidia_query($pdo,"UPDATE antrian SET status='Sedang dilayani' WHERE id=? AND wilayah_kerja_id=? AND status='Sedang dalam antrian'",[$next,$wilker_id]); $msg='selesai_auto_panggil'; }
+                    else $msg='selesai_habis';
+                }
+            }
+            $pdo->commit(); return $msg;
+        } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); throw $e; }
+    });
+    header('Location: '.$current_page.'&msg='.$msg); exit;
 }
 ?>
 <!DOCTYPE html>
@@ -150,15 +133,18 @@ if (isset($_POST['reset_antrian'])) {
     <div class="container">
         <div class="header">
             <div>
-                <h2>Loket Admin Antrian</h2>
+                <h2>Loket Admin Antrian — <?= sidia_h($wilker['nama_wilker']) ?></h2>
                 <span id="status-refresh" style="font-size: 0.85rem; color: #10b981; font-weight: bold;">(🟢 Live Auto-Refresh Aktif)</span>
             </div>
             
-            <form action="" method="POST" onsubmit="return confirm('PERINGATAN: Apakah Anda yakin ingin mereset antrian?\n\nSemua data antrian hari ini akan dihapus dan besok akan dimulai dari A-001 lagi.');">
+            <form action="" method="POST" onsubmit="return confirm('PERINGATAN: Apakah Anda yakin ingin mereset antrian?\n\nSemua antrian di wilker terpilih akan dihapus. Nomor berikutnya dimulai dari A-001.');">
+                <input type="hidden" name="csrf" value="<?= sidia_h(sidia_csrf()) ?>">
                 <button type="submit" name="reset_antrian" class="btn-reset">🔄 Reset & Tutup Loket</button>
             </form>
         </div>
 
+        <?php sidia_filter_form($pdo,$wilker_id,false); ?>
+        <p><a href="cetak_qr_antrian.php?wilker_id=<?= $wilker_id ?>" target="_blank">Cetak QR Antrian Wilker Ini</a></p>
         <?php if (isset($_GET['msg'])): ?>
             <?php if ($_GET['msg'] == 'error_panggil'): ?>
                 <div class="alert alert-error">
@@ -176,6 +162,7 @@ if (isset($_POST['reset_antrian'])) {
                 <div class="alert alert-info">
                     <?php 
                         if ($_GET['msg'] == 'panggil') echo "📢 Panggilan manual berhasil dikirim ke layar pengunjung.";
+                        if ($_GET['msg'] == 'stale') echo 'Data antrian sudah berubah. Periksa daftar terbaru.';
                         if ($_GET['msg'] == 'reset') echo "♻️ Antrian berhasil di-reset ke kondisi awal (A-001).";
                     ?>
                 </div>
@@ -197,14 +184,14 @@ if (isset($_POST['reset_antrian'])) {
         </table>
         
         <br><br>
-        <a href="index.php" style="color: #64748b; text-decoration: none; font-weight: 500;">&larr; Kembali ke Dashboard Utama Admin</a>
+        <a href="dashboard.php" style="color: #64748b; text-decoration: none; font-weight: 500;">&larr; Kembali ke Dashboard Utama Admin</a>
     </div>
 
     <!-- SCRIPT AJAX ANTRIAN -->
     <script>
         function muatData() {
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', '<?= $current_page; ?>?ajax=1', true);
+            xhr.open('GET', '<?= $current_page; ?>&ajax=1', true);
             xhr.onload = function() {
                 if (this.status == 200) {
                     document.getElementById('data-tabel').innerHTML = this.responseText;

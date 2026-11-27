@@ -1,9 +1,7 @@
 <?php
-session_start();
-if (!isset($_SESSION['admin_logged'])) {
-    header("Location: index.php");
-    exit;
-}
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+
 ?>
 <!DOCTYPE html>
 <html lang="id">

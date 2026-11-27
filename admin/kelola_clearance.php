@@ -1,11 +1,14 @@
 <?php
-session_start();
-if (!isset($_SESSION['admin_logged'])) { header("Location: index.php"); exit; }
-require_once '../config/database.php';
+require_once '../config/admin_session.php';
+sidia_admin_guard();
+
+require_once '../config/berkas_permohonan.php';
+$wilker_id=sidia_admin_wilker($pdo);
+$page='kelola_clearance.php?wilker_id='.$wilker_id;
 
 // --- BLOK KHUSUS AJAX (AUTO REFRESH DATA SAJA) ---
 if (isset($_GET['ajax'])) {
-    $stmt = $pdo->query("SELECT p.*, w.nama_wilker FROM permohonan_clearance p JOIN wilayah_kerja w ON p.wilayah_kerja_id = w.id ORDER BY p.created_at DESC");
+    $stmt = sidia_report($pdo,'permohonan_clearance',$wilker_id);
     $data = $stmt->fetchAll();
     
     if (empty($data)) {
@@ -35,8 +38,11 @@ if (isset($_GET['ajax'])) {
                     <small><strong>SP3K:</strong> <?= date('d/m/Y', strtotime($row['tanggal_terbit_sp3k'])); ?></small>
                 </td>
                 <td>
-                    <form action="kelola_clearance.php" method="POST" enctype="multipart/form-data" style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <a class="sb-detail-link input-interaktif" href="detail_permohonan.php?service=clearance&amp;id=<?= (int)$row['id'] ?>&amp;wilker_id=<?= (int)$wilker_id ?>">Lihat Detail &amp; Berkas Pemohon</a>
+                    <form action="<?= sidia_h($page) ?>" method="POST" enctype="multipart/form-data" style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0;">
                         <input type="hidden" name="id" value="<?= $row['id']; ?>">
+                        <input type="hidden" name="csrf" value="<?= sidia_h(sidia_csrf()) ?>">
+                        <input type="hidden" name="snapshot" value="<?= sidia_h(sidia_doc_snapshot($row)) ?>">
                         <div style="margin-bottom: 10px;">
                             <select name="status" class="input-interaktif" style="padding: 6px; font-size: 0.8rem; border-radius: 6px; width: 100%;">
                                 <option value="Pending" <?= $row['status'] === 'Pending' ? 'selected' : ''; ?>>Pending</option>
@@ -49,7 +55,7 @@ if (isset($_GET['ajax'])) {
                             <input type="file" name="file_pdf" class="input-interaktif" accept="application/pdf" style="font-size: 0.75rem; padding: 5px; width: 100%; box-sizing: border-box;">
                             <?php if (!empty($row['file_pdf'])): ?>
                                 <div style="margin-top: 5px;">
-                                    <a href="../assets/uploads/<?= $row['file_pdf']; ?>" target="_blank" style="font-size: 0.75rem; color: #0ea5e9; font-weight: bold; text-decoration: none;">📄 Lihat PDF Saat Ini</a>
+                                    <a href="../assets/uploads/<?= rawurlencode(basename((string)$row['file_pdf'])); ?>" target="_blank" style="font-size: 0.75rem; color: #0ea5e9; font-weight: bold; text-decoration: none;">📄 Lihat PDF Saat Ini</a>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -65,32 +71,10 @@ if (isset($_GET['ajax'])) {
 // --- AKHIR BLOK AJAX ---
 
 // Proses update status dan upload PDF (Normal)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
-    $id = (int)$_POST['id'];
-    $status = $_POST['status'];
-    $file_pdf = null;
-
-    if (isset($_FILES['file_pdf']) && $_FILES['file_pdf']['error'] === UPLOAD_ERR_OK) {
-        $file_tmp = $_FILES['file_pdf']['tmp_name'];
-        $file_name = time() . '_' . preg_replace("/[^a-zA-Z0-9._]/", "", basename($_FILES['file_pdf']['name']));
-        $upload_dir = '../assets/uploads/';
-        
-        if (!is_dir($upload_dir)) { mkdir($upload_dir, 0777, true); }
-        if (move_uploaded_file($file_tmp, $upload_dir . $file_name)) {
-            $file_pdf = $file_name;
-        }
-    }
-
-    if ($file_pdf) {
-        $stmt = $pdo->prepare("UPDATE permohonan_clearance SET status = ?, file_pdf = ? WHERE id = ?");
-        $stmt->execute([$status, $file_pdf, $id]);
-    } else {
-        $stmt = $pdo->prepare("UPDATE permohonan_clearance SET status = ? WHERE id = ?");
-        $stmt->execute([$status, $id]);
-    }
-
-    header("Location: kelola_clearance.php");
-    exit;
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['id'])) {
+    sidia_check_csrf();
+    $result=sidia_update_document($pdo,'permohonan_clearance',$wilker_id,$_POST,$_FILES);
+    header('Location: '.$page.'&msg='.$result); exit;
 }
 ?>
 <!DOCTYPE html>
@@ -132,6 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
         .btn-unduh-excel { background: #10b981; }
         .btn-unduh-excel:hover { background: #059669; }
     </style>
+    <link rel="stylesheet" href="../assets/css/berkas_permohonan.css?v=1">
 </head>
 <body>
     <div class="container">
@@ -154,6 +139,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
                     <option value="tahun_ini">Tahun Ini</option>
                     <option value="custom">Custom Tanggal</option>
                 </select>
+                <label for="download-wilker">Wilker Unduhan:</label>
+                <select id="download-wilker" name="wilker_id" class="input-interaktif"><?php sidia_options($pdo,$wilker_id,true); ?></select>
 
                 <div id="custom-date" style="display: none; align-items: center; gap: 8px;">
                     <input type="date" name="tgl_mulai" class="input-interaktif" style="padding: 8px; border-radius: 5px; border: 1px solid #cbd5e1;">
@@ -166,6 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
                     <button type="button" onclick="submitUnduh('excel')" class="btn-unduh btn-unduh-excel input-interaktif">📊 Unduh Excel</button>
                 </div>
             </form>
+            <?php sidia_filter_form($pdo,$wilker_id); sidia_doc_message(); ?>
 
             <div style="overflow-x: auto;">
                 <table class="table" style="min-width: 900px;">
@@ -206,11 +194,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
             } else if (jenis === 'excel') {
                 form.action = 'export_excel_clearance.php';
             }
+            if (document.getElementById('filter_waktu').value === 'custom') {
+                const start=form.elements.tgl_mulai.value, end=form.elements.tgl_akhir.value;
+                if (!start || !end || start > end) { alert('Lengkapi rentang tanggal yang valid.'); return; }
+            }
             form.submit();
         }
 
         // --- LOGIKA AJAX AUTO REFRESH ---
         let isEditing = false;
+        let rowChanged = false;
+        document.addEventListener('change', e => { if(e.target.closest('#data-tabel')) { rowChanged=true; isEditing=true; } });
         const statusRefresh = document.getElementById('status-refresh');
 
         // Hentikan refresh jika admin sedang mengklik/fokus pada form tabel atau form filter
@@ -232,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
                 // Cek juga jika dropdown filter sedang fokus
                 let filterFocused = document.activeElement && document.activeElement.classList.contains('input-interaktif');
                 
-                if (!hasFile && !filterFocused) {
+                if (!rowChanged && !hasFile && !filterFocused) {
                     isEditing = false;
                     statusRefresh.innerHTML = '(🟢 Auto-Refresh Aktif)';
                     statusRefresh.style.color = '#10b981';
@@ -244,9 +238,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
             if(isEditing) return; // Lewati refresh jika sedang mengedit/memfilter
             
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', 'kelola_clearance.php?ajax=1', true);
+            xhr.open('GET', '<?= sidia_h($page) ?>&ajax=1', true);
             xhr.onload = function() {
-                if (this.status == 200) {
+                if (this.status == 200 && !isEditing) {
                     document.getElementById('data-tabel').innerHTML = this.responseText;
                 }
             }
