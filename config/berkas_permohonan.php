@@ -30,13 +30,6 @@ function sb_patch($pdo) {
 try { sb_patch($pdo); } catch (Throwable $e) { error_log('SIDIA berkas patch: '.$e->getMessage()); http_response_code(503); exit('Pembaruan database berkas belum berhasil. Periksa hak akses CREATE dan INSERT database.'); }
 
 function sb_docs($service) {
-    if ($service === 'clearance') return [
-        'mdh'=>['Maritime Declaration Health (MDH)','Tanggal_MDH_Nama Kapal'],
-        'crew_list'=>['Crew List','Tanggal_CL_Nama Kapal'],
-        'sscec'=>['SSCEC','Tanggal_SSCEC_Nama Kapal'],
-        'sp3k'=>['SP3K','Tanggal_SP3K_Nama Kapal'],
-        'phqc'=>['PHQC Pelabuhan Sebelumnya','Tanggal_PHQC_Nama Kapal'],
-    ];
     if ($service === 'jenazah') return [
         'surat_permohonan'=>['Surat Permohonan'],
         'surat_kematian'=>['Surat Kematian dari RS/PKM/Klinik'],
@@ -93,21 +86,13 @@ function sb_validate_identity() {
     return $data;
 }
 function sb_validate_base($service) {
-    $required=$service==='clearance'?['email_pemohon','tanggal_kedatangan','jam_kedatangan','keagenan_pelayaran','nama_petugas_keagenan','nama_kapal','besar_kapal_grt','jumlah_abk','tanggal_terbit_sscec','tanggal_terbit_sp3k','pelabuhan_asal','posisi_kapal']:['email_pemohon','nama_pemohon_cargo','no_hp_pemohon','perusahaan_cargo'];
+    $required=['email_pemohon','nama_pemohon_cargo','no_hp_pemohon','perusahaan_cargo'];
     foreach ($required as $k) if (sb_old($k)==='') throw new DomainException('Lengkapi data pemohon dan data layanan yang wajib diisi.');
     if (!filter_var(sb_old('email_pemohon'),FILTER_VALIDATE_EMAIL) || !preg_match('/@gmail\.com$/i',sb_old('email_pemohon'))) throw new DomainException('Masukkan alamat Gmail yang valid.');
-    if ($service==='clearance') {
-        foreach (['tanggal_kedatangan','tanggal_terbit_sscec','tanggal_terbit_sp3k'] as $k) {
-            $v=sb_old($k); $date=DateTimeImmutable::createFromFormat('!Y-m-d',$v);
-            if (!$date || $date->format('Y-m-d')!==$v) throw new DomainException('Tanggal dokumen atau kedatangan tidak valid.');
-        }
-        if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',sb_old('jam_kedatangan'))) throw new DomainException('Jam kedatangan tidak valid.');
-        foreach (['pelabuhan_asal','posisi_kapal'] as $k) if (sb_old($k)==='Yang lain' && sb_old($k.'_lain')==='') throw new DomainException('Isi pilihan Yang lain untuk pelabuhan asal/posisi kapal.');
-        foreach (['jumlah_abk','jumlah_penumpang'] as $k) if (sb_old($k)!=='' && filter_var(sb_old($k),FILTER_VALIDATE_INT,['options'=>['min_range'=>0]])===false) throw new DomainException('Jumlah ABK/penumpang harus berupa bilangan bulat nonnegatif.');
-    }
+
 }
 function sb_validate_uploads($service,$data) {
-    $max=($service==='clearance'?10:1)*1024*1024;
+    $max=1024*1024;
     $allowed=['application/pdf','image/jpeg','image/png','image/webp'];
     $files=[]; $finfo=new finfo(FILEINFO_MIME_TYPE);
     foreach (sb_docs($service) as $key=>$doc) {
@@ -172,8 +157,8 @@ function sb_render_fields() {
     }
 }
 function sb_render_uploads($service) {
-    $max=$service==='clearance'?10:1;
-    echo '<h3 class="sb-section">'.($service==='clearance'?'Dokumen Kekarantinaan Kesehatan':'Upload Berkas Persyaratan').'</h3><p class="sb-muted">Unggah satu file per persyaratan. PDF, JPG, PNG atau WebP, maksimal '.$max.' MB per file. Pastikan dokumen terbaca dengan jelas.</p><div class="sb-upload-grid">';
+    $max=1;
+    echo '<h3 class="sb-section">Upload Berkas Persyaratan</h3><p class="sb-muted">Unggah satu file per persyaratan. PDF, JPG, PNG atau WebP, maksimal '.$max.' MB per file. Pastikan dokumen terbaca dengan jelas.</p><div class="sb-upload-grid">';
     foreach (sb_docs($service) as $key=>$doc) {
         $conditional=$service==='jenazah'&&$key==='ktp_pendamping'; $id='doc_'.$key;
         echo '<div class="sb-upload"><label for="'.$id.'">'.sidia_h($doc[0]).($conditional?' <span class="required" id="sb-companion-star" hidden>*</span>':' <span class="required">*</span>').'</label><small>Format nama: '.sidia_h($doc[1]??'Tanggal Jenazah Berangkat_Nama Jenazah').'</small><input id="'.$id.'" name="'.$id.'" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" data-max="'.($max*1048576).'"'.($conditional?'':' required').'>';

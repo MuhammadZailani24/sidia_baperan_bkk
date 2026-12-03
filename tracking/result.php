@@ -1,8 +1,8 @@
 <?php
-require_once '../config/database.php';
+require_once '../config/wilker.php';
 
-$jenis = isset($_GET['jenis']) ? $_GET['jenis'] : '';
-if ($jenis !== 'clearance' && $jenis !== 'jenazah') {
+$jenis = $_GET['jenis'] ?? 'jenazah';
+if ($jenis !== 'jenazah') {
     header("Location: index.php");
     exit;
 }
@@ -12,13 +12,9 @@ $error_msg = '';
 $kode_unik = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $kode_unik = trim($_POST['kode_unik']);
+    $kode_unik = is_string($_POST['kode_unik']??null) ? trim($_POST['kode_unik']) : '';
 
-    if ($jenis === 'clearance') {
-        $stmt = $pdo->prepare("SELECT p.*, w.nama_wilker FROM permohonan_clearance p JOIN wilayah_kerja w ON p.wilayah_kerja_id = w.id WHERE p.kode_unik = ?");
-    } else {
         $stmt = $pdo->prepare("SELECT p.*, w.nama_wilker FROM permohonan_jenazah p JOIN wilayah_kerja w ON p.wilayah_kerja_id = w.id WHERE p.kode_unik = ?");
-    }
     
     $stmt->execute([$kode_unik]);
     $data_surat = $stmt->fetch();
@@ -30,21 +26,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tracking <?= ($jenis === 'clearance') ? 'Clearance In' : 'Izin Angkut Jenazah'; ?> - SIDIA BAPERAN</title>
+    <title>Tracking Izin Angkut Jenazah - SIDIA BAPERAN</title>
     <link rel="stylesheet" href="../assets/css/tracking.css">
 </head>
 <body>
     <div class="container">
         <div class="card">
-            <h2>Tracking Status: <?= ($jenis === 'clearance') ? 'Clearance In' : 'Surat Izin Angkut Jenazah'; ?></h2>
+            <h2>Tracking Status: Surat Izin Angkut Jenazah</h2>
             
             <form action="" method="POST" style="margin-top: 20px;">
                 <div class="form-group">
                     <label>Masukkan Kode Unik Permohonan</label>
-                    <input type="text" name="kode_unik" required value="<?= htmlspecialchars($kode_unik); ?>" placeholder="Contoh: CLR-XXXXXX atau JNZ-XXXXXX">
+                    <input type="text" name="kode_unik" required value="<?= htmlspecialchars($kode_unik); ?>" placeholder="Contoh: JNZ-XXXXXX">
                 </div>
                 <button type="submit" class="btn-submit">Cari / Lacak Surat</button>
             </form>
@@ -63,14 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <p><strong>Kode Unik:</strong> <?= htmlspecialchars($data_surat['kode_unik']); ?></p>
                     <p><strong>Wilayah Kerja:</strong> <?= htmlspecialchars($data_surat['nama_wilker']); ?></p>
                     
-                    <?php 
-                        $nama_tampil = '';
-                        if ($jenis === 'clearance') {
-                            $nama_tampil = $data_surat['nama_petugas_keagenan'] . ' (' . $data_surat['keagenan_pelayaran'] . ')';
-                        } else {
-                            $nama_tampil = $data_surat['nama_pemohon_cargo'];
-                        }
-                    ?>
+                    <?php $nama_tampil = $data_surat['nama_pemohon_cargo']; ?>
                     <p><strong>Pemohon:</strong> <?= htmlspecialchars($nama_tampil); ?></p>
                     
                     <p><strong>Tanggal Pengajuan:</strong> <?= $data_surat['created_at']; ?></p>
@@ -99,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
 
             <div style="margin-top: 25px; text-align: center;">
-                <a href="index.php" class="btn-back">&larr; Ganti Menu Tracking</a> &nbsp;|&nbsp; 
+                <a href="index.php" class="btn-back">&larr; Kembali ke Pelacakan</a> &nbsp;|&nbsp; 
                 <a href="../index.php" class="btn-back">Beranda Utama</a>
             </div>
         </div>

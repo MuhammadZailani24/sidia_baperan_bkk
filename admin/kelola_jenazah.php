@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['id'])) {
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <title>Kelola Izin Angkut Jenazah - Admin</title>
     <link rel="stylesheet" href="../assets/css/admin.css?v=<?= time(); ?>">

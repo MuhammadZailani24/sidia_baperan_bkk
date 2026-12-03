@@ -1,11 +1,11 @@
 <?php
 /**
- * Menu Pilihan Tracking (Clearance In & Angkut Jenazah)
+ * Pelacakan Izin Angkut Jenazah
  */
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cek Progress Surat - SIDIA BAPERAN</title>
@@ -20,13 +20,9 @@
     <div class="container">
         <div class="card">
             <h2>Cek Progress Surat Diajukan</h2>
-            <p class="wilker-note">Pilih jenis surat yang ingin Anda lacak status progresnya:</p>
+            <p class="wilker-note">Lacak status surat izin angkut jenazah Anda.</p>
 
             <div class="menu-grid">
-                <a href="result.php?jenis=clearance" class="menu-option">
-                    <div class="opsi-judul">Clearance In</div>
-                    <span class="opsi-desc">Lacak surat izin clearance kapal</span>
-                </a>
                 <a href="result.php?jenis=jenazah" class="menu-option">
                     <div class="opsi-judul">Izin Angkut Jenazah</div>
                     <span class="opsi-desc">Lacak surat izin pengangkutan jenazah</span>

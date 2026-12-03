@@ -4,8 +4,8 @@ sidia_admin_guard();
 require_once '../config/berkas_permohonan.php';
 $service=$_GET['service']??'';
 $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-if (!in_array($service,['clearance','jenazah'],true)||!$id) {http_response_code(400);exit('Permohonan tidak valid.');}
-$table=$service==='clearance'?'permohonan_clearance':'permohonan_jenazah';
+if ($service!=='jenazah'||!$id) {http_response_code(400);exit('Permohonan tidak valid.');}
+$table='permohonan_jenazah';
 $wid=sidia_admin_wilker($pdo);
 $row=sidia_query($pdo,"SELECT p.*,w.nama_wilker FROM `$table` p LEFT JOIN wilayah_kerja w ON w.id=p.wilayah_kerja_id WHERE p.id=?",[$id])->fetch(PDO::FETCH_ASSOC);
 if (!$row||($wid&&(int)$row['wilayah_kerja_id']!==$wid)) {http_response_code(404);exit('Permohonan tidak ditemukan.');}
@@ -15,12 +15,12 @@ $identity=$detail===false?[]:(json_decode($detail,true)?:[]);
 $files=[];
 foreach(sidia_query($pdo,'SELECT id,document_key,original_name,mime_type,size_bytes FROM sidia_submission_files WHERE service=? AND request_code=?',[$service,$code])->fetchAll(PDO::FETCH_ASSOC) as $file) $files[$file['document_key']]=$file;
 $base=['id_permohonan'=>'ID Permohonan','kode_unik'=>'Kode Unik','nama_wilker'=>'Wilayah Kerja','email_pemohon'=>'Email Pemohon','created_at'=>'Waktu Pengajuan','status'=>'Status'];
-$base+=$service==='clearance'?['keagenan_pelayaran'=>'Keagenan Pelayaran','nama_petugas_keagenan'=>'Nama Petugas Keagenan','nama_kapal'=>'Nama Kapal','besar_kapal_grt'=>'Besar Kapal (GRT)','jumlah_abk'=>'Jumlah ABK','jumlah_penumpang'=>'Jumlah Penumpang','tanggal_kedatangan'=>'Tanggal Kedatangan','jam_kedatangan'=>'Jam Kedatangan','pelabuhan_asal'=>'Pelabuhan Asal','posisi_kapal'=>'Posisi Kapal','tanggal_terbit_sscec'=>'Tanggal Terbit SSCEC/SSCC','tanggal_terbit_sp3k'=>'Tanggal Terbit SP3K/Medical Chest']:['nama_pemohon_cargo'=>'Nama Pemohon (Cargo)','no_hp_pemohon'=>'No HP Pemohon','perusahaan_cargo'=>'Perusahaan Cargo'];
+$base+=['nama_pemohon_cargo'=>'Nama Pemohon (Cargo)','no_hp_pemohon'=>'No HP Pemohon','perusahaan_cargo'=>'Perusahaan Cargo'];
 function sb_display($v,$key) {if($v===null||$v==='')return '—'; if(preg_match('/^tanggal_/',$key)&&preg_match('/^\d{4}-\d{2}-\d{2}$/',(string)$v)) return implode('/',array_reverse(explode('-',$v)));return (string)$v;}
 function sb_detail_value($label,$val,$key) {echo '<div><dt>'.sidia_h($label).'</dt><dd>'.sidia_h(sb_display($val,$key)).'</dd></div>';}
-$title=$service==='clearance'?'Clearance In':'Izin Angkut Jenazah';
+$title='Izin Angkut Jenazah';
 ?>
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Detail <?= sidia_h($title) ?> - SIDIA BAPERAN</title><link rel="stylesheet" href="../assets/css/admin.css"><link rel="stylesheet" href="../assets/css/berkas_permohonan.css?v=1"></head><body>
+<!doctype html><html lang="id"><head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Detail <?= sidia_h($title) ?> - SIDIA BAPERAN</title><link rel="stylesheet" href="../assets/css/admin.css"><link rel="stylesheet" href="../assets/css/berkas_permohonan.css?v=1"></head><body>
 <script>try{if(localStorage.getItem('sidia_theme')==='dark')document.body.classList.add('dark-mode');}catch(e){}</script>
 <main class="sb-detail">
 <a class="sb-detail-link" href="kelola_<?= $service ?>.php?wilker_id=<?= $wid ?>">&larr; Kembali ke Daftar Permohonan</a>

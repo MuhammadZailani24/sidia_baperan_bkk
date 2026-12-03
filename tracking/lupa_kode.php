@@ -1,26 +1,16 @@
 <?php
-require_once '../config/database.php';
+require_once '../config/wilker.php';
 
 $kode_ditemukan = '';
 $error_msg = '';
-$jenis_terpilih = ''; // Menyimpan jenis surat untuk link tujuan pelacakan
+$jenis_terpilih = 'jenazah';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $jenis = $_POST['jenis'];
-    $id_permohonan = trim($_POST['id_permohonan']);
+    $jenis = $_POST['jenis'] ?? 'jenazah';
+    $id_permohonan = is_string($_POST['id_permohonan']??null) ? trim($_POST['id_permohonan']) : '';
     $jenis_terpilih = $jenis;
 
-    if ($jenis === 'clearance') {
-        $stmt = $pdo->prepare("SELECT kode_unik FROM permohonan_clearance WHERE id_permohonan = ?");
-        $stmt->execute([$id_permohonan]);
-        $result = $stmt->fetch();
-        
-        if ($result) {
-            $kode_ditemukan = $result['kode_unik'];
-        } else {
-            $error_msg = "ID Permohonan Clearance '$id_permohonan' tidak ditemukan. Pastikan Anda mengetik dengan benar (contoh: CIN-001).";
-        }
-    } else if ($jenis === 'jenazah') {
+    if ($jenis === 'jenazah') {
         // Logika pencarian kode unik untuk Izin Angkut Jenazah sudah aktif
         $stmt = $pdo->prepare("SELECT kode_unik FROM permohonan_jenazah WHERE id_permohonan = ?");
         $stmt->execute([$id_permohonan]);
@@ -36,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lupa Kode Unik - SIDIA BAPERAN</title>
@@ -46,11 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="container">
         <div class="card">
             <h2>Lupa Kode Unik Tracking</h2>
-            <p style="margin-bottom: 25px; font-size: 0.9rem; color: #64748b; text-align: center;">Masukkan ID Permohonan (Contoh: CIN-001 atau SIAJ-001) untuk mendapatkan kembali Kode Unik (CLR-XXX / JNZ-XXX) Anda.</p>
+            <p style="margin-bottom: 25px; font-size: 0.9rem; color: #64748b; text-align: center;">Masukkan ID Permohonan (Contoh: SIAJ-001) untuk mendapatkan kembali Kode Unik (JNZ-XXX) Anda.</p>
 
             <?php if ($error_msg): ?>
                 <div style="background: #fef2f2; color: #991b1b; padding: 15px; border-radius: 12px; border: 1px solid #fecaca; text-align: center; margin-bottom: 20px;">
-                    <?= $error_msg; ?>
+                    <?= htmlspecialchars($error_msg); ?>
                 </div>
             <?php endif; ?>
 
@@ -68,17 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php else: ?>
                 <form action="" method="POST">
-                    <div class="form-group">
-                        <label>Jenis Layanan Surat <span style="color: #ef4444;">*</span></label>
-                        <select name="jenis" required>
-                            <option value="">-- Pilih Jenis Surat --</option>
-                            <option value="clearance">Clearance In</option>
-                            <option value="jenazah">Surat Izin Angkut Jenazah</option>
-                        </select>
-                    </div>
+                    <input type="hidden" name="jenis" value="jenazah">
                     <div class="form-group">
                         <label>ID Permohonan <span style="color: #ef4444;">*</span></label>
-                        <input type="text" name="id_permohonan" required placeholder="Contoh: CIN-001 atau SIAJ-001">
+                        <input type="text" name="id_permohonan" required placeholder="Contoh: SIAJ-001">
                     </div>
                     <button type="submit" class="btn-submit">Cari Kode Unik</button>
                 </form>

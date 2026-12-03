@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/config/wilker.php";
 /**
  * Halaman Landing Page SIDIA BAPERAN
  * Tampilan modern, responsif dengan mode gelap/terang.
@@ -7,7 +8,7 @@
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SIDIA BAPERAN - Sistem Digitalisasi Alat, Bahan Pemeriksaan Kekarantinaan</title>
@@ -60,7 +61,7 @@
             </div>
             <div class="track-text">
                 <strong>Sudah mengajukan surat?</strong>
-                <span>Cek status clearance atau izin angkut jenazah Anda.</span>
+                <span>Cek status permohonan izin angkut jenazah Anda.</span>
             </div>
             <a href="tracking/index.php" class="btn btn-primary">Lacak surat</a>
         </section>
@@ -72,28 +73,11 @@
 
         <div class="menu-grid">
 
-            <!-- Menu 1: Clearance In -->
-            <a href="modules/clearance/form.php" class="menu-card">
-                <div class="menu-icon" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/></svg>
-                </div>
-                <div class="menu-body">
-                    <h3>Clearance In</h3>
-                    <p>Permohonan dokumen clearance kedatangan sarana pengangkut.</p>
-                    <span class="badge-wilker">Semua Wilker</span>
-                </div>
-                <span class="go" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                </span>
-            </a>
-
-            <!-- Menu 2: Surat Izin Angkut Jenazah -->
+            <!-- Menu 1: Surat Izin Angkut Jenazah -->
             <a href="modules/jenazah/pilih_wilker.php" class="menu-card">
-                <div class="menu-icon" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-                </div>
+                <div class="menu-icon menu-icon-jenazah"><img src="assets/img/logo_angkut_jenazah.webp" alt="" width="64" height="64"></div>
                 <div class="menu-body">
-                    <h3>Izin Angkut Jenazah</h3>
+                    <h3>Permohonan Angkut Jenazah</h3>
                     <p>Permohonan penerbitan surat izin pengangkutan jenazah ke berbagai wilayah.</p>
                     <span class="badge-wilker">Semua Wilker</span>
                 </div>
@@ -102,7 +86,7 @@
                 </span>
             </a>
 
-            <!-- Menu 3: Antrian Layanan Dokumen Kesehatan -->
+            <!-- Menu 2: Antrian Layanan Dokumen Kesehatan -->
             <a href="modules/antrian/index.php" class="menu-card">
                 <div class="menu-icon" aria-hidden="true">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -117,7 +101,7 @@
                 </span>
             </a>
 
-            <!-- Menu 4: Voting Petugas Terbaik -->
+            <!-- Menu 3: Voting Petugas Terbaik -->
             <a href="modules/voting/index.php" class="menu-card">
                 <div class="menu-icon" aria-hidden="true">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>

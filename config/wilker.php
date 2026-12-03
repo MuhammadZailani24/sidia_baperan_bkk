@@ -15,13 +15,15 @@ function sidia_lock($pdo, $scope, callable $work) {
     try { return $work(); }
     finally { sidia_query($pdo, 'SELECT RELEASE_LOCK(?)', [$key]); }
 }
-function sidia_names() { return ['Induk','BSN','Sungai Puting','Kintap','Kotabaru','Satui','Batulicin']; }
+// Empat Wilker aktif; nama lama hanya dipakai untuk mengenali data saat migrasi.
+function sidia_names() { return ['Pelabuhan Banjarmasin','Bandara Syamsudinnoor','Bandara/Pelabuhan Kotabaru','Bandara/Pelabuhan Batulicin']; }
 function sidia_normalize($name) {
     $name = strtolower(trim(preg_replace('/^(wilayah\s+kerja|wilker)\s+/i', '', trim($name))));
     $name = trim(preg_replace('/\s+/', ' ', $name));
-    if (preg_match('/^(bsn(?:\s*\(.*\))?|(?:bandara\s+)?syams(?:u|o)dd?in\s+noor(?:\s*\(bsn\))?)$/i', $name)) return 'bsn';
-    $port = preg_replace('/^pelabuhan\s+/', '', $name);
-    if (in_array($port, ['sungai puting','kintap','kotabaru','satui','batulicin'], true)) return $port;
+    $name = preg_replace('/\s*\/\s*/', '/', $name);
+    if (in_array($name, ['induk','banjarmasin','pelabuhan banjarmasin'], true)) return 'pelabuhan banjarmasin';
+    if (preg_match('/^(?:bsn(?:\s*\(.*\))?|(?:bandara\s+)?syams[uo]dd?in\s*noor(?:\s*\(bsn\))?)$/i', $name)) return 'bandara syamsudinnoor';
+    if (preg_match('/^(?:(?:bandara\/pelabuhan|pelabuhan\/bandara|bandara|pelabuhan)\s+)?(kotabaru|batulicin)$/', $name, $m)) return 'bandara/pelabuhan '.$m[1];
     return $name;
 }
 function sidia_wilkers($pdo) {
@@ -29,31 +31,50 @@ function sidia_wilkers($pdo) {
     $result = [];
     foreach (sidia_names() as $name) {
         foreach ($rows as $row) {
-            if (sidia_normalize($row['nama_wilker']) === strtolower($name)) {
+            if ($row['nama_wilker'] === $name) {
                 $result[(int)$row['id']] = ['id'=>(int)$row['id'], 'nama_wilker'=>$name];
+                break;
             }
         }
     }
     return $result;
 }
+// Tetap pakai ID Induk lama untuk default antrian dan identitas voting lama.
 function sidia_induk($pdo) {
-    foreach (sidia_wilkers($pdo) as $row) if ($row['nama_wilker'] === 'Induk') return $row['id'];
-    throw new RuntimeException('Wilker Induk tidak ditemukan.');
+    foreach (sidia_wilkers($pdo) as $row) if ($row['nama_wilker'] === 'Pelabuhan Banjarmasin') return $row['id'];
+    throw new RuntimeException('Wilker Pelabuhan Banjarmasin tidak ditemukan.');
 }
 function sidia_patch($pdo) {
-    $version = 'wilker_multi_20261127_1';
+    $version = 'wilker_empat_20261203_1';
     try {
         if (sidia_query($pdo, 'SELECT 1 FROM sidia_schema_patch WHERE patch_key=?', [$version])->fetchColumn()) return;
     } catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; }
     sidia_lock($pdo, 'schema', function () use ($pdo, $version) {
         $pdo->exec('CREATE TABLE IF NOT EXISTS sidia_schema_patch (patch_key VARCHAR(100) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
         if (sidia_query($pdo, 'SELECT 1 FROM sidia_schema_patch WHERE patch_key=?', [$version])->fetchColumn()) return;
-        $rows = $pdo->query('SELECT id, nama_wilker FROM wilayah_kerja')->fetchAll(PDO::FETCH_ASSOC);
-        foreach (sidia_names() as $name) {
-            $found = false;
-            foreach ($rows as $row) if (sidia_normalize($row['nama_wilker']) === strtolower($name)) { $found=true; break; }
-            if (!$found) sidia_query($pdo, 'INSERT INTO wilayah_kerja (nama_wilker) VALUES (?)', [$name]);
-        }
+        $rows = $pdo->query('SELECT id, nama_wilker FROM wilayah_kerja ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+        // Jangan menghapus atau menggabungkan ID: relasi permohonan, antrian,
+        // petugas, voting dan arsip Clearance In harus tetap utuh.
+        // Bila ada nama ganda, pertahankan ID lama yang lain sebagai arsip.
+        $pdo->beginTransaction();
+        try {
+            foreach (sidia_names() as $name) {
+                $matches = array_values(array_filter($rows, function ($row) use ($name) {
+                    return sidia_normalize($row['nama_wilker']) === strtolower($name);
+                }));
+                $chosen = null;
+                foreach ($matches as $row) if ($row['nama_wilker'] === $name) { $chosen = $row; break; }
+                if (!$chosen && $matches) $chosen = $matches[0];
+                if (!$chosen) {
+                    sidia_query($pdo, 'INSERT INTO wilayah_kerja (nama_wilker) VALUES (?)', [$name]);
+                } elseif ($chosen['nama_wilker'] !== $name) {
+                    sidia_query($pdo, 'UPDATE wilayah_kerja SET nama_wilker=? WHERE id=?', [$name, $chosen['id']]);
+                }
+                if (count($matches)>1) error_log('SIDIA: beberapa ID cocok dengan '.$name.'; ID lain dipertahankan sebagai arsip, tanpa penggabungan otomatis.');
+            }
+            $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        if (count(sidia_wilkers($pdo)) !== 4) throw new RuntimeException('Empat Wilker aktif belum tersedia.');
         $induk = sidia_induk($pdo);
         foreach (['antrian','petugas'] as $table) {
             $column = $pdo->query("SHOW COLUMNS FROM `$table` LIKE 'wilayah_kerja_id'")->fetch();
@@ -92,7 +113,7 @@ function sidia_public_wilker($pdo, $service, $target) {
     if ($id !== null) return sidia_wilkers($pdo)[$id];
     if (isset($_GET['ajax']) || $_SERVER['REQUEST_METHOD']==='POST') { http_response_code(400); exit('Pilih wilayah kerja yang valid.'); }
     ?>
-    <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pilih Wilayah Kerja</title><link rel="stylesheet" href="../../assets/css/jenazah.css"></head><body>
+    <!doctype html><html lang="id"><head><link rel="icon" type="image/png" href="../../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../../favicon.ico?v=20261203"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pilih Wilayah Kerja</title><link rel="stylesheet" href="../../assets/css/jenazah.css"></head><body>
     <script>try {if(localStorage.getItem('sidia_theme')==='dark') document.body.classList.add('dark-mode');}catch(e){}</script>
     <div class="container"><div class="card"><h2><?= sidia_h($service) ?></h2><p class="wilker-note">Silakan pilih wilayah kerja tujuan layanan Anda:</p><div class="wilker-grid">
     <?php foreach(sidia_wilkers($pdo) as $row): ?><a class="wilker-card" href="<?= sidia_h($target) ?>?wilker_id=<?= $row['id'] ?>"><?= sidia_h($row['nama_wilker']) ?></a><?php endforeach; ?>
@@ -111,7 +132,7 @@ function sidia_filter_form($pdo, $selected, $all=true) { ?>
         <button type="submit" style="background:#0a6b67;color:white;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;">Tampilkan</button>
     </form><?php }
 function sidia_report($pdo, $table, $wilkerId, $dateFilter=false) {
-    if (!in_array($table,['permohonan_clearance','permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
+    if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
     $where=[]; $params=[];
     if ($wilkerId) { $where[]='p.wilayah_kerja_id=?'; $params[]=$wilkerId; }
     if ($dateFilter) {
@@ -134,13 +155,13 @@ function sidia_report($pdo, $table, $wilkerId, $dateFilter=false) {
     return sidia_query($pdo,"SELECT p.*, w.nama_wilker FROM `$table` p LEFT JOIN wilayah_kerja w ON p.wilayah_kerja_id=w.id".($where?' WHERE '.implode(' AND ',$where):'').' ORDER BY p.created_at DESC, p.id DESC',$params);
 }
 function sidia_next_request($pdo,$table,$prefix) {
-    if (!in_array($table,['permohonan_clearance','permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
+    if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
     $max=sidia_query($pdo,"SELECT MAX(CAST(SUBSTRING(id_permohonan, ?) AS UNSIGNED)) FROM `$table` WHERE id_permohonan LIKE ?",[strlen($prefix)+1,$prefix.'%'])->fetchColumn();
     return $prefix.str_pad((string)((int)$max+1),3,'0',STR_PAD_LEFT);
 }
 function sidia_doc_snapshot($row) { return hash('sha256',json_encode([(string)$row['status'],(string)($row['file_pdf']??'')])); }
 function sidia_update_document($pdo,$table,$wid,$post,$files) {
-    if (!in_array($table,['permohonan_clearance','permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
+    if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
     $status=$post['status']??''; $id=(int)($post['id']??0);
     if (!in_array($status,['Pending','Sedang Ditinjau','Selesai / Diterbitkan'],true)) return 'invalid';
     $newFile=null; $dir=__DIR__.'/../assets/uploads/';

@@ -15,7 +15,7 @@ $data = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
 <html>
-<head>
+<head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
     <meta charset="utf-8">
 </head>
 <body>

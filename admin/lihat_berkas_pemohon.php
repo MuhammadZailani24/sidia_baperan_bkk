@@ -5,8 +5,8 @@ require_once '../config/berkas_permohonan.php';
 $service=$_GET['service']??'';
 $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
 $fileId=filter_var($_GET['file']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-if(!in_array($service,['clearance','jenazah'],true)||!$id||!$fileId){http_response_code(400);exit('Berkas tidak valid.');}
-$table=$service==='clearance'?'permohonan_clearance':'permohonan_jenazah';
+if($service!=='jenazah'||!$id||!$fileId){http_response_code(400);exit('Berkas tidak valid.');}
+$table='permohonan_jenazah';
 // Samakan charset dan collation saat JOIN tanpa mengubah struktur atau data tabel lama.
 $f=sidia_query($pdo,"SELECT f.id,f.document_key,f.original_name,f.mime_type,f.size_bytes FROM sidia_submission_files f JOIN `$table` p ON CONVERT(p.id_permohonan USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(f.request_code USING utf8mb4) COLLATE utf8mb4_unicode_ci WHERE p.id=? AND f.service=? AND f.id=?",[$id,$service,$fileId])->fetch(PDO::FETCH_ASSOC);
 $extensions=['application/pdf'=>'pdf','image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];

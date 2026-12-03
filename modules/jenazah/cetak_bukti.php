@@ -1,5 +1,5 @@
 <?php
-require_once '../../config/database.php';
+require_once '../../config/wilker.php';
 
 $id_permohonan = isset($_GET['id']) ? trim($_GET['id']) : '';
 
@@ -27,7 +27,7 @@ function tgl_indo($tanggal){
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="../../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../../favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <title>Bukti Registrasi - <?= htmlspecialchars($data['id_permohonan']); ?></title>
     <style>

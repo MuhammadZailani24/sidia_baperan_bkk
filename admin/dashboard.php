@@ -1,11 +1,12 @@
 <?php
 require_once '../config/admin_session.php';
 sidia_admin_guard();
+require_once __DIR__ . "/../config/wilker.php";
 
 ?>
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin - SIDIA BAPERAN</title>
@@ -36,13 +37,8 @@ sidia_admin_guard();
 
             <!-- GRID MENU (Otomatis menyesuaikan layar HP/PC) -->
             <div class="dashboard-grid">
-                <a href="kelola_clearance.php" class="dashboard-card">
-                    <h3>Kelola Clearance In</h3>
-                    <p>Verifikasi status, kelola data kapal, dan upload dokumen persetujuan.</p>
-                </a>
-                
                 <a href="kelola_jenazah.php" class="dashboard-card">
-                    <h3>Kelola Angkut Jenazah</h3>
+                    <h3>Kelola Permohonan Angkut Jenazah</h3>
                     <p>Verifikasi status cargo pemohon dan upload surat persetujuan.</p>
                 </a>
                 
