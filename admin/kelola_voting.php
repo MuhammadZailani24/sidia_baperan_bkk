@@ -60,11 +60,11 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 <!DOCTYPE html>
 <html lang="id">
 <head><link rel="icon" type="image/png" href="../assets/img/favicon-sidia.png?v=20261203"><link rel="shortcut icon" href="../favicon.ico?v=20261203">
-    <meta charset="UTF-8">
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Kelola Voting Petugas - Admin</title>
     <link rel="stylesheet" href="../assets/css/admin.css?v=<?= time(); ?>">
 </head>
-<body>
+<body class="admin-app"><script src="../assets/js/admin_ui.js?v=20261208-3" defer></script>
     <div class="container">
         <div class="nav-admin">
             <div>

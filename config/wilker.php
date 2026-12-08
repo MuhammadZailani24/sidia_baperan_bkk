@@ -39,7 +39,7 @@ function sidia_wilkers($pdo) {
     }
     return $result;
 }
-// Tetap pakai ID Induk lama untuk default antrian dan identitas voting lama.
+// Tetap pakai ID Induk lama untuk identitas voting lama.
 function sidia_induk($pdo) {
     foreach (sidia_wilkers($pdo) as $row) if ($row['nama_wilker'] === 'Pelabuhan Banjarmasin') return $row['id'];
     throw new RuntimeException('Wilker Pelabuhan Banjarmasin tidak ditemukan.');
@@ -76,20 +76,10 @@ function sidia_patch($pdo) {
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         if (count(sidia_wilkers($pdo)) !== 4) throw new RuntimeException('Empat Wilker aktif belum tersedia.');
         $induk = sidia_induk($pdo);
-        foreach (['antrian','petugas'] as $table) {
+        foreach (['petugas'] as $table) {
             $column = $pdo->query("SHOW COLUMNS FROM `$table` LIKE 'wilayah_kerja_id'")->fetch();
             if (!$column) $pdo->exec("ALTER TABLE `$table` ADD COLUMN wilayah_kerja_id INT NOT NULL DEFAULT $induk");
             $pdo->exec("UPDATE `$table` SET wilayah_kerja_id=$induk WHERE wilayah_kerja_id IS NULL OR wilayah_kerja_id=0");
-        }
-        // Nomor tiket yang sama boleh ada di dua wilker, tetapi tidak di loket yang sama.
-        $indexes = $pdo->query('SHOW INDEX FROM antrian')->fetchAll(PDO::FETCH_ASSOC);
-        $unique = [];
-        foreach ($indexes as $ix) if (!(int)$ix['Non_unique']) $unique[$ix['Key_name']][(int)$ix['Seq_in_index']] = $ix['Column_name'];
-        $old = [];
-        foreach ($unique as $key=>$cols) if (count($cols)===1 && reset($cols)==='nomor_antrian' && $key!=='PRIMARY') $old[]=$key;
-        if ($old) {
-            if (!isset($unique['sidia_wilker_nomor'])) $pdo->exec('ALTER TABLE antrian ADD UNIQUE KEY sidia_wilker_nomor (wilayah_kerja_id, nomor_antrian)');
-            foreach ($old as $key) $pdo->exec('ALTER TABLE antrian DROP INDEX `' . str_replace('`','``',$key) . '`');
         }
         sidia_query($pdo, 'INSERT INTO sidia_schema_patch (patch_key) VALUES (?)', [$version]);
     });
@@ -131,25 +121,38 @@ function sidia_filter_form($pdo, $selected, $all=true) { ?>
         <select id="data-wilker" name="wilker_id" style="flex:1;min-width:160px;padding:10px;border:1px solid #cbd5e1;border-radius:6px;" onchange="this.form.submit()"><?php sidia_options($pdo,$selected,$all); ?></select>
         <button type="submit" style="background:#0a6b67;color:white;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;">Tampilkan</button>
     </form><?php }
-function sidia_report($pdo, $table, $wilkerId, $dateFilter=false) {
-    if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
-    $where=[]; $params=[];
-    if ($wilkerId) { $where[]='p.wilayah_kerja_id=?'; $params[]=$wilkerId; }
-    if ($dateFilter) {
+function sidia_report_period($query) {
         $now = new DateTimeImmutable('today'); $start=$end=null;
-        switch ($_GET['filter_waktu'] ?? 'semua') {
+        switch ($query['filter_waktu'] ?? 'semua') {
             case 'semua': break;
             case 'hari_ini': $start=$now; $end=$now->modify('+1 day'); break;
             case 'bulan_ini': $start=$now->modify('first day of this month'); $end=$start->modify('+1 month'); break;
             case 'tahun_ini': $start=$now->setDate((int)$now->format('Y'),1,1); $end=$start->modify('+1 year'); break;
             case 'custom':
-                $a=$_GET['tgl_mulai']??''; $b=$_GET['tgl_akhir']??'';
+                $a=$query['tgl_mulai']??''; $b=$query['tgl_akhir']??'';
                 $start=is_string($a)?DateTimeImmutable::createFromFormat('!Y-m-d',$a):false;
                 $last=is_string($b)?DateTimeImmutable::createFromFormat('!Y-m-d',$b):false;
                 if (!$start || !$last || $start->format('Y-m-d')!==$a || $last->format('Y-m-d')!==$b || $start>$last) { http_response_code(400); exit('Rentang tanggal tidak valid.'); }
                 $end=$last->modify('+1 day'); break;
             default: http_response_code(400); exit('Filter waktu tidak valid.');
         }
+        return [$start,$end];
+}
+function sidia_period_label($start,$end) {
+    if (!$start || !$end) return 'SEMUA DATA';
+    $months=['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    $fmt=function($d) use($months) {return $d->format('j').' '.$months[(int)$d->format('n')].' '.$d->format('Y');};
+    if ($start->modify('+1 day') == $end) return 'HARI: '.$fmt($start);
+    if ($start->format('d')==='01' && $start->modify('+1 month') == $end) return 'BULAN: '.strtoupper($months[(int)$start->format('n')]).' '.$start->format('Y');
+    if ($start->format('m-d')==='01-01' && $start->modify('+1 year') == $end) return 'TAHUN: '.$start->format('Y');
+    return 'PERIODE: '.$fmt($start).' s/d '.$fmt($end->modify('-1 day'));
+}
+function sidia_report($pdo, $table, $wilkerId, $dateFilter=false) {
+    if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
+    $where=[]; $params=[];
+    if ($wilkerId) { $where[]='p.wilayah_kerja_id=?'; $params[]=$wilkerId; }
+    if ($dateFilter) {
+        [$start,$end]=sidia_report_period($_GET);
         if ($start && $end) { $where[]='p.created_at>=? AND p.created_at<?'; $params[]=$start->format('Y-m-d H:i:s'); $params[]=$end->format('Y-m-d H:i:s'); }
     }
     return sidia_query($pdo,"SELECT p.*, w.nama_wilker FROM `$table` p LEFT JOIN wilayah_kerja w ON p.wilayah_kerja_id=w.id".($where?' WHERE '.implode(' AND ',$where):'').' ORDER BY p.created_at DESC, p.id DESC',$params);
@@ -157,13 +160,15 @@ function sidia_report($pdo, $table, $wilkerId, $dateFilter=false) {
 function sidia_next_request($pdo,$table,$prefix) {
     if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
     $max=sidia_query($pdo,"SELECT MAX(CAST(SUBSTRING(id_permohonan, ?) AS UNSIGNED)) FROM `$table` WHERE id_permohonan LIKE ?",[strlen($prefix)+1,$prefix.'%'])->fetchColumn();
-    return $prefix.str_pad((string)((int)$max+1),3,'0',STR_PAD_LEFT);
+    $deletedMax=sidia_query($pdo,"SELECT MAX(CAST(SUBSTRING(request_code, ?) AS UNSIGNED)) FROM sidia_jenazah_deleted_codes WHERE request_code LIKE ?",[strlen($prefix)+1,$prefix.'%'])->fetchColumn();
+    return $prefix.str_pad((string)(max((int)$max,(int)$deletedMax)+1),3,'0',STR_PAD_LEFT);
 }
 function sidia_doc_snapshot($row) { return hash('sha256',json_encode([(string)$row['status'],(string)($row['file_pdf']??'')])); }
 function sidia_update_document($pdo,$table,$wid,$post,$files) {
     if (!in_array($table,['permohonan_jenazah'],true)) throw new InvalidArgumentException('Tabel tidak valid');
     $status=$post['status']??''; $id=(int)($post['id']??0);
     if (!in_array($status,['Pending','Sedang Ditinjau','Selesai / Diterbitkan'],true)) return 'invalid';
+    // PDF hasil penerbitan bersifat opsional; status selesai tidak bergantung pada unggahan.
     $newFile=null; $dir=__DIR__.'/../assets/uploads/';
     $file=$files['file_pdf']??null;
     if ($file && $file['error']!==UPLOAD_ERR_NO_FILE) {

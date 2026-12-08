@@ -86,22 +86,7 @@ require_once __DIR__ . "/config/wilker.php";
                 </span>
             </a>
 
-            <!-- Menu 2: Antrian Layanan Dokumen Kesehatan -->
-            <a href="modules/antrian/index.php" class="menu-card">
-                <div class="menu-icon" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                </div>
-                <div class="menu-body">
-                    <h3>Antrian Dokumen</h3>
-                    <p>Ambil nomor antrian pelayanan dokumen kesehatan di loket.</p>
-                    <span class="badge-wilker">Semua Wilker</span>
-                </div>
-                <span class="go" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                </span>
-            </a>
-
-            <!-- Menu 3: Voting Petugas Terbaik -->
+            <!-- Menu 2: Voting Petugas Terbaik -->
             <a href="modules/voting/index.php" class="menu-card">
                 <div class="menu-icon" aria-hidden="true">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>

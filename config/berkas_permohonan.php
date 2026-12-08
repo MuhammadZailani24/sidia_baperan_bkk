@@ -29,6 +29,23 @@ function sb_patch($pdo) {
 }
 try { sb_patch($pdo); } catch (Throwable $e) { error_log('SIDIA berkas patch: '.$e->getMessage()); http_response_code(503); exit('Pembaruan database berkas belum berhasil. Periksa hak akses CREATE dan INSERT database.'); }
 
+// Catat hanya nomor dan hash tracking yang pernah dihapus, agar ID tidak digunakan ulang.
+function sb_lifecycle_patch($pdo) {
+    $version='jenazah_deleted_codes_20261208_1';
+    if(sidia_query($pdo,'SELECT 1 FROM sidia_schema_patch WHERE patch_key=?',[$version])->fetchColumn()) return;
+    sidia_lock($pdo,'schema',function()use($pdo,$version){
+        if(sidia_query($pdo,'SELECT 1 FROM sidia_schema_patch WHERE patch_key=?',[$version])->fetchColumn()) return;
+        $pdo->exec("CREATE TABLE IF NOT EXISTS sidia_jenazah_deleted_codes (
+            request_code VARCHAR(100) NOT NULL,
+            tracking_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            PRIMARY KEY(request_code,tracking_hash),
+            INDEX sidia_deleted_tracking (tracking_hash)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+        sidia_query($pdo,'INSERT INTO sidia_schema_patch(patch_key) VALUES (?)',[$version]);
+    });
+}
+try {sb_lifecycle_patch($pdo);} catch(Throwable $e) {error_log('SIDIA lifecycle patch: '.$e->getMessage());http_response_code(503);exit('Pembaruan database permohonan belum berhasil. Periksa hak akses database.');}
+
 function sb_docs($service) {
     if ($service === 'jenazah') return [
         'surat_permohonan'=>['Surat Permohonan'],
@@ -56,6 +73,7 @@ function sb_fields() {
         'fasilitas_meninggal'=>['Tempat Meninggal (RS/PKM/Klinik)','text',true,'Contoh: RSUD Ratu Zalecha Martapura'],
         'sebab_kematian'=>['Sebab Kematian','select',true,['Menular','Tidak Menular']],
         'tujuan_jenazah'=>['Jenazah Akan Dibawa ke','text',true,'Contoh: Surabaya - Bandara Juanda'],
+        'kategori_tujuan'=>['Kategori Tujuan Pengiriman Jenazah','select',true,['Dalam Negeri','Luar Negeri']],
         'pesawat'=>['Dibawa Menggunakan Pesawat','text',true,'Contoh: Lion Air - JT318'],
         'tanggal_berangkat'=>['Tanggal Jenazah Diberangkatkan','date',true],
         'nama_pendamping'=>['Nama Keluarga/Pendamping','text',false],

@@ -12,6 +12,7 @@ header("Expires: 0");
 
 $stmt = sidia_report($pdo,'permohonan_jenazah',sidia_admin_wilker($pdo),true);
 $data = $stmt->fetchAll();
+[$start,$end]=sidia_report_period($_GET);
 ?>
 <!DOCTYPE html>
 <html>
@@ -21,16 +22,16 @@ $data = $stmt->fetchAll();
 <body>
     <table border="0" cellpadding="5" cellspacing="0" style="font-family: Arial, sans-serif; font-size: 11pt;">
         <tr>
-            <td colspan="9" style="text-align: center; font-size: 16pt; font-weight: bold;">KEMENTERIAN KESEHATAN REPUBLIK INDONESIA</td>
+            <td colspan="10" style="text-align: center; font-size: 16pt; font-weight: bold;">KEMENTERIAN KESEHATAN REPUBLIK INDONESIA</td>
         </tr>
         <tr>
-            <td colspan="9" style="text-align: center; font-size: 14pt; font-weight: bold;">BALAI KEKARANTINAAN KESEHATAN KELAS I BANJARMASIN</td>
+            <td colspan="10" style="text-align: center; font-size: 14pt; font-weight: bold;">BALAI KEKARANTINAAN KESEHATAN KELAS I BANJARMASIN</td>
         </tr>
         <tr>
-            <td colspan="9" style="text-align: center; font-size: 12pt; font-weight: bold; padding-bottom: 20px;">LAPORAN PERMOHONAN IZIN ANGKUT JENAZAH</td>
+            <td colspan="10" style="text-align: center; font-size: 12pt; font-weight: bold; padding-bottom: 20px;">LAPORAN PERMOHONAN IZIN ANGKUT JENAZAH</td>
         </tr>
         <tr>
-            <td colspan="9"><strong>Tanggal Unduh:</strong> <?= date('d-m-Y H:i:s'); ?></td>
+            <td colspan="10"><strong>Periode:</strong> <?= sidia_h(sidia_period_label($start,$end)) ?> — <strong>Tanggal Unduh:</strong> <?= date('d-m-Y H:i:s'); ?></td>
         </tr>
     </table>
 

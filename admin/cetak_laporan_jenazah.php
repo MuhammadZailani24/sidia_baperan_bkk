@@ -6,6 +6,7 @@ require_once '../config/wilker.php';
 // Ambil data jenazah beserta nama wilayah kerja
 $stmt = sidia_report($pdo,'permohonan_jenazah',sidia_admin_wilker($pdo),true);
 $data_jenazah = $stmt->fetchAll();
+[$start,$end]=sidia_report_period($_GET);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -57,6 +58,7 @@ $data_jenazah = $stmt->fetchAll();
     </div>
 
     <div class="judul-laporan">Laporan Data Izin Angkut Jenazah</div>
+    <p style="text-align:center"><?= sidia_h(sidia_period_label($start,$end)) ?></p>
 
     <!-- TABEL DATA -->
     <table>

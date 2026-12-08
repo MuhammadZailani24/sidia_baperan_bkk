@@ -117,18 +117,19 @@ while (true) {
                         
                         $fileInfoJson = file_get_contents("https://api.telegram.org/bot" . $bot_token . "/getFile?file_id=" . $file_id);$fileInfo = json_decode($fileInfoJson, true);$file_path = $fileInfo['result']['file_path'];$file_url = "https://api.telegram.org/file/bot" . $bot_token . "/" . $file_path;
                         $file_content = file_get_contents($file_url);
-                        $new_filename = time() . "_" . $caption . ".pdf";
-                        $save_path = "assets/uploads/" . $new_filename;
-                        
-                        file_put_contents($save_path,$file_content);
-
-                            $stmt =$pdo->prepare("UPDATE permohonan_jenazah SET file_pdf = ?, status = 'Selesai / Diterbitkan' WHERE id_permohonan = ?");
-                            $stmt->execute(array($new_filename,$caption));
-                            
-                            $stmt_email =$pdo->prepare("SELECT email_pemohon FROM permohonan_jenazah WHERE id_permohonan = ?");
-
-                        $stmt_email->execute(array($caption));
-                        $pemohon =$stmt_email->fetch();
+                        $new_filename = bin2hex(random_bytes(16)) . ".pdf";
+                        $save_path = __DIR__ . "/assets/uploads/" . $new_filename;
+                        // Abaikan callback/PDF lama bila permohonan telah dihapus.
+                        $pemohon=sidia_lock($pdo,'permohonan_jenazah',function()use($pdo,$caption,$file_content,$new_filename,$save_path){
+                            $row=sidia_query($pdo,'SELECT id,email_pemohon FROM permohonan_jenazah WHERE id_permohonan=?',[$caption])->fetch(PDO::FETCH_ASSOC);
+                            if(!$row||!is_string($file_content)||$file_content===''||file_put_contents($save_path,$file_content)===false)return false;
+                            try{
+                                $stmt=sidia_query($pdo,"UPDATE permohonan_jenazah SET file_pdf=?,status='Selesai / Diterbitkan' WHERE id=?",[$new_filename,$row['id']]);
+                                if($stmt->rowCount()!==1){@unlink($save_path);return false;}
+                                return $row;
+                            }catch(Throwable $e){@unlink($save_path);throw $e;}
+                        });
+                        if(!$pemohon){teleRequest('sendMessage',['chat_id'=>$chat_id,'text'=>'Permohonan tidak ditemukan/unggahan gagal. Tidak ada dokumen yang disimpan.']);continue;}
 
                         $pesan_tambahan = "";
                         if ($pemohon && !empty($pemohon['email_pemohon'])) {$msg_html = "<h3>Dokumen Anda Telah Diterbitkan</h3>
@@ -186,12 +187,14 @@ while (true) {
                         $id_perm = substr($data_cb, strlen('upd_jnz_Tinjau_'));
                         $table = 'permohonan_jenazah';
 
-                        $stmt = $pdo->prepare("UPDATE " . $table . " SET status = 'Sedang Ditinjau' WHERE id_permohonan = ?");
-                        $stmt->execute(array($id_perm));
-
-                        $stmt2 =$pdo->prepare("SELECT email_pemohon FROM " . $table . " WHERE id_permohonan = ?");
-                        $stmt2->execute(array($id_perm));
-                        $email =$stmt2->fetchColumn();
+                        $result=sidia_lock($pdo,'permohonan_jenazah',function()use($pdo,$id_perm){
+                            $row=sidia_query($pdo,'SELECT id,email_pemohon FROM permohonan_jenazah WHERE id_permohonan=?',[$id_perm])->fetch(PDO::FETCH_ASSOC);
+                            if(!$row)return false;
+                            sidia_query($pdo,"UPDATE permohonan_jenazah SET status='Sedang Ditinjau' WHERE id=?",[$row['id']]);
+                            return $row;
+                        });
+                        if(!$result){teleRequest('answerCallbackQuery',['callback_query_id'=>$cb_id,'text'=>'Permohonan sudah tidak tersedia.']);continue;}
+                        $email=$result['email_pemohon'];
 
                         if ($email && trim($email) !== '') {$sub = "Status Diperbarui - " . $id_perm;
                             $msg = "<h3>Dokumen Sedang Ditinjau</h3><p>Permohonan dokumen Anda dengan ID <b>" . $id_perm . "</b> saat ini sedang dalam tahap peninjauan oleh petugas.</p>";

@@ -447,3 +447,7 @@ input[readonly] {
 @media (max-width: 600px) {
     .menu-grid { grid-template-columns: 1fr; }
 }
+/* Tata letak aksi tracking */
+.tracking-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:25px}
+.tracking-download .btn-download {border:0;cursor:pointer;font:inherit;font-weight:700;text-align:center;max-width:100%}
+@media(max-width:600px){.tracking-actions .btn-back,.tracking-download .btn-download{width:100%;text-align:center}}

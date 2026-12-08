@@ -363,7 +363,6 @@ footer {
     .menu-card { grid-template-columns: auto 1fr; padding: 18px; }
     .menu-card .go { display: none; }
 }
-/* Tiga layanan aktif: kartu terakhir memenuhi baris pada desktop. */
-.menu-grid .menu-card:last-child { grid-column: 1 / -1; }
+
 .menu-icon-jenazah { overflow:hidden; background:#f9f6ef; }
 .menu-icon-jenazah img { display:block; width:100%; height:100%; object-fit:contain; }

@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $kode_unik = 'JNZ-' . strtoupper(bin2hex(random_bytes(3)));
             $stmt_check = $pdo->prepare("SELECT id FROM permohonan_jenazah WHERE kode_unik = ?");
             $stmt_check->execute([$kode_unik]);
-        } while ($stmt_check->fetchColumn() !== false);
+        } while ($stmt_check->fetchColumn() !== false || sidia_query($pdo,'SELECT 1 FROM sidia_jenazah_deleted_codes WHERE tracking_hash=? LIMIT 1',[hash('sha256',strtoupper($kode_unik))])->fetchColumn()!==false);
 
         $pdo->beginTransaction();
         try {
