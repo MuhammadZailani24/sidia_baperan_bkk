@@ -460,7 +460,7 @@ body.dark-mode .badge-success { color: #8fe3d4; border-color: #25564f; }
 .admin-stat p{font-size:.82rem;color:var(--muted);margin-bottom:6px;font-weight:600}
 .admin-stat strong{font-family:var(--font-display);font-size:2rem;line-height:1.2;color:var(--ink)}
 .stat-number{float:right;color:var(--muted);font-size:.74rem;font-weight:700}
-.admin-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.admin-module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .admin-module{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px;border-radius:14px;border:1px solid var(--line);background:var(--surface);text-decoration:none;color:var(--ink);transition:transform .2s,border-color .2s}
 .admin-module:hover{transform:translateY(-3px);border-color:var(--brand)}
 .module-icon,.account-avatar{display:grid;place-items:center;width:44px;height:44px;background:var(--brand-soft);color:var(--brand);border-radius:10px;margin-bottom:4px}
@@ -545,3 +545,6 @@ body.dark-mode .badge-success { color: #8fe3d4; border-color: #25564f; }
 @keyframes status-notice-enter{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @media(max-width:480px){.status-notice-body{padding:25px 19px 20px}}
 @media(prefers-reduced-motion:reduce){.status-notice-dialog[open]{animation:none}}
+
+/* Tiga modul aktif; 2 kolom tablet, 1 kolom HP. */
+@media(min-width:651px) and (max-width:950px){.admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

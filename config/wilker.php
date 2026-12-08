@@ -39,7 +39,7 @@ function sidia_wilkers($pdo) {
     }
     return $result;
 }
-// Tetap pakai ID Induk lama untuk identitas voting lama.
+// Tetap pakai ID Induk lama untuk identitas wilayah kerja.
 function sidia_induk($pdo) {
     foreach (sidia_wilkers($pdo) as $row) if ($row['nama_wilker'] === 'Pelabuhan Banjarmasin') return $row['id'];
     throw new RuntimeException('Wilker Pelabuhan Banjarmasin tidak ditemukan.');
@@ -75,12 +75,7 @@ function sidia_patch($pdo) {
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         if (count(sidia_wilkers($pdo)) !== 4) throw new RuntimeException('Empat Wilker aktif belum tersedia.');
-        $induk = sidia_induk($pdo);
-        foreach (['petugas'] as $table) {
-            $column = $pdo->query("SHOW COLUMNS FROM `$table` LIKE 'wilayah_kerja_id'")->fetch();
-            if (!$column) $pdo->exec("ALTER TABLE `$table` ADD COLUMN wilayah_kerja_id INT NOT NULL DEFAULT $induk");
-            $pdo->exec("UPDATE `$table` SET wilayah_kerja_id=$induk WHERE wilayah_kerja_id IS NULL OR wilayah_kerja_id=0");
-        }
+        // Tabel petugas/voting lama tetap sebagai arsip dan tidak diubah lagi.
         sidia_query($pdo, 'INSERT INTO sidia_schema_patch (patch_key) VALUES (?)', [$version]);
     });
 }

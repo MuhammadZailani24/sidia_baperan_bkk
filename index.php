@@ -68,7 +68,7 @@ require_once __DIR__ . "/config/wilker.php";
 
         <div class="section-head">
             <h2 class="section-title">Pilih layanan</h2>
-            <p class="section-sub">Pilih sesuai kebutuhan Anda, lalu isi formulirnya.</p>
+            <p class="section-sub">Ajukan permohonan izin pengangkutan jenazah melalui formulir layanan.</p>
         </div>
 
         <div class="menu-grid">
@@ -79,21 +79,6 @@ require_once __DIR__ . "/config/wilker.php";
                 <div class="menu-body">
                     <h3>Permohonan Angkut Jenazah</h3>
                     <p>Permohonan penerbitan surat izin pengangkutan jenazah ke berbagai wilayah.</p>
-                    <span class="badge-wilker">Semua Wilker</span>
-                </div>
-                <span class="go" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                </span>
-            </a>
-
-            <!-- Menu 2: Voting Petugas Terbaik -->
-            <a href="modules/voting/index.php" class="menu-card">
-                <div class="menu-icon" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                </div>
-                <div class="menu-body">
-                    <h3>Voting Petugas</h3>
-                    <p>Beri penilaian untuk petugas dengan pelayanan terbaik bulan ini.</p>
                     <span class="badge-wilker">Semua Wilker</span>
                 </div>
                 <span class="go" aria-hidden="true">
